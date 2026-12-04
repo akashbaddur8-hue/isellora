@@ -1,7 +1,7 @@
-# iSellora Marketplace Engineering Audit (Phase Zero)
+﻿# iSellora Marketplace Engineering Audit (Phase Zero)
 
-**Date**: October 2026  
-**Auditor**: Senior Full-Stack & Application Security Engineering Team  
+**Date**: October 2026
+**Auditor**: Senior Full-Stack & Application Security Engineering Team
 **Scope**: Entire repository inspection (`backend/`, `static/`, templates, data stores, configuration, environments, and dependencies).
 
 ---
@@ -113,7 +113,7 @@ The repository contained numerous conflicting versions, manual backup artifacts,
 2. **Divergent Requirements**:
    - Root listed `Flask-Mail==0.10.0`, `Flask-WTF==1.3.0`, `WTForms==3.2.2`.
    - Backend omitted those packages entirely.
-   - Both listed `razorpay==2.0.1` even though online payment gateways are explicitly prohibited in this phase.
+   - Historical finding: both files previously listed `razorpay==2.0.1`. Razorpay has since been removed from active dependencies. The current payment methods are Manual UPI and Cash on Delivery (COD).
 3. **Clean Standard Requirements Needed**: A single, clean, UTF-8 `requirements.txt` pinning compatible, modern dependencies:
    - `Flask>=3.0`
    - `Flask-SQLAlchemy>=3.1`

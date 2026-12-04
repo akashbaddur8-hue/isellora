@@ -1,4 +1,4 @@
-# iSellora Audit Remediation & Security Hardening Report
+﻿# iSellora Audit Remediation & Security Hardening Report
 
 **Audit Date**: October 2026  
 **Auditor / Security Taskforce**: Senior Application Security, Backend, and QA Engineering  
@@ -15,8 +15,8 @@ All 7 security vulnerabilities and functional defects identified in the technica
 |---|---|---|---|---|---|
 | **SEC-01** | **CRITICAL** | Public Admin Privilege Escalation | `signup()` checked `email == ADMIN_EMAIL` and set `role="admin"`. `admin_login()` also checked and auto-promoted user. | Hardcoded `role="user"` for all public registrations. Eliminated all auto-promotion logic. Implemented CLI `create-admin` with audit logging. Strict role checks on `/admin` and `/admin/login`. | **RESOLVED & VERIFIED** |
 | **SEC-02** | **CRITICAL** | Secrets, Private Data & Repo Hygiene | `data_backup/` containing user/order data was not ignored. Production configuration lacked validation for weak secrets. | Updated `.gitignore` and `.dockerignore` to exclude `data_backup/`, `.env`, local DBs, uploads, test artifacts. Added `ProductionConfig.validate_production()` failing safe if `SECRET_KEY` is missing/weak or `DATABASE_URL` is unset. | **RESOLVED & VERIFIED** |
-| **SEC-03** | **CRITICAL** | Unverified Paid Priority Boost Activation | ₹49 priority boost was activated via unverified POST, marking `is_featured=True` and reporting simulated platform revenue without a payment gateway. | Disabled paid boost activation until official payment gateway onboarding is complete. Updated templates to display professional notice of deferred online payments. Replaced POST action with rejection notice. Filtered admin metrics to count only verified paid subscriptions (`payment_status == 'paid'`). | **RESOLVED & VERIFIED** |
-| **SEC-04** | **HIGH** | Broken Order Status Transitions & Payment Coupling | Order state machine permitted shipping orders to jump `Confirmed` → `Delivered` without `Shipped`. Order delivery automatically marked COD payment as `Collected upon delivery`. | Enforced strict transition graph: shipping orders require `Confirmed` → `Shipped` → `Delivered`. Delivery courier name and tracking number are enforced before `Shipped`. Decoupled delivery from payment status; added authorized `record_cod_payment_collection` workflow. | **RESOLVED & VERIFIED** |
+| **SEC-03** | **CRITICAL** | Unverified Paid Priority Boost Activation | â‚¹49 priority boost was activated via unverified POST, marking `is_featured=True` and reporting simulated platform revenue without a payment gateway. | Disabled paid boost activation until official payment gateway onboarding is complete. Updated templates to display professional notice of deferred online payments. Replaced POST action with rejection notice. Filtered admin metrics to count only verified paid subscriptions (`payment_status == 'paid'`). | **RESOLVED & VERIFIED** |
+| **SEC-04** | **HIGH** | Broken Order Status Transitions & Payment Coupling | Order state machine permitted shipping orders to jump `Confirmed` â†’ `Delivered` without `Shipped`. Order delivery automatically marked COD payment as `Collected upon delivery`. | Enforced strict transition graph: shipping orders require `Confirmed` â†’ `Shipped` â†’ `Delivered`. Delivery courier name and tracking number are enforced before `Shipped`. Decoupled delivery from payment status; added authorized `record_cod_payment_collection` workflow. | **RESOLVED & VERIFIED** |
 | **SEC-05** | **HIGH** | Open Redirect in Post-Login Flow | `next_url.startswith("/")` accepted protocol-relative (`//evil.example.com`) and backslash (`/\evil.example.com`) destinations. | Created strict `is_safe_redirect_url(target)` rejecting network locations, backslashes, percent-encoded slashes, and external schemes. Reverts to safe internal route (`url_for("home")`). | **RESOLVED & VERIFIED** |
 | **SEC-06** | **HIGH** | Support Ticket Order Ownership Disconnect | `/support` accepted client-submitted `order_id` in form without checking that the authenticated user was the buyer or seller. | Validated order ownership server-side (`order.buyer_id == user.id` or `order.seller_id == user.id` or `is_admin()`). Returns safe 400 Bad Request error without leaking existence of unowned orders. | **RESOLVED & VERIFIED** |
 | **SEC-07** | **HIGH** | Unhandled Numeric Input Crash (`min_price=inf`) | `float("inf")` and `float("nan")` succeeded in `float()` conversion but crashed `int(round(float * 100))` with `OverflowError: cannot convert float infinity to integer`. | Implemented `math.isfinite()` bounds checking, range clamping (0 to 100,000,000 paise), price swap if `min_price > max_price`, and safe pagination clamping. | **RESOLVED & VERIFIED** |
@@ -56,8 +56,8 @@ All 7 security vulnerabilities and functional defects identified in the technica
 - **Files Modified**: `backend/services/order_service.py`
 - **Remediation Details**:
   1. Implemented `get_allowed_transitions(current_status, delivery_method)`:
-     - Shipping: `Pending` → `Confirmed` → `Shipped` → `Delivered`. Rejects direct jump from `Confirmed` to `Delivered`.
-     - Pickup: `Pending` → `Confirmed` → `Delivered`.
+     - Shipping: `Pending` â†’ `Confirmed` â†’ `Shipped` â†’ `Delivered`. Rejects direct jump from `Confirmed` to `Delivered`.
+     - Pickup: `Pending` â†’ `Confirmed` â†’ `Delivered`.
   2. Rejects duplicate status transitions (`old_status == new_status`) and prevents reopening terminal states (`Delivered`, `Cancelled`).
   3. Decoupled physical order delivery from payment status. Delivering an order marks the inventory listing as `sold` but keeps `payment_status = "Not collected"`.
   4. Introduced explicit `record_cod_payment_collection()` service function for authorized physical collection recording.
@@ -185,47 +185,53 @@ tests/test_security_audit.py::test_products_catalog_inverted_prices_handled PASS
 
 ---
 
-## 5. Phase 2: Complete Razorpay Payment Gateway Integration
+## 5. Current Payment Architecture: Manual UPI & COD
 
-Following the remediation of all critical audit defects, Phase 2 Razorpay Payment Gateway integration was fully implemented and hardened:
+The earlier automated payment gateway implementation has been retired. The active application uses Manual UPI verification and Cash on Delivery (COD).
 
-1. **Razorpay Online Payments**:
-   - Integrated official Razorpay Python SDK (`razorpay>=2.0.1`).
-   - All transactions authoritative in integer paise (INR) calculated strictly server-side.
-   - HMAC SHA-256 signature verification on `/payment/verify`.
-   - Single-unit listing reservation and payment failure tracking.
-2. **Asynchronous Webhooks**:
-   - `POST /payment/webhook` with `X-Razorpay-Signature` validation using `RAZORPAY_WEBHOOK_SECRET`.
-   - Idempotent deduplication via `WebhookEvent` relational model.
-   - Reconciles `order.paid`, `payment.captured`, `payment.failed`, and `refund.processed`.
-3. **Cash on Delivery (COD)**:
-   - Independent COD order workflow decoupled from delivery state.
-   - Authorized post-delivery collection workflow (`record_cod_payment_collection`).
-4. **Verified Priority Boost (₹49)**:
-   - Priority placement activates only upon verified payment confirmation.
-   - Verified devices rank #1 in public search feeds.
-5. **Reservation Expiry & Admin Refunds**:
-   - `expire_abandoned_reservations(timeout_minutes=30)` safely cancels uncompleted pending checkouts and releases inventory.
-   - Role-protected `POST /admin/payment/<id>/refund` calling Razorpay refund API with audit logging.
+1. **Manual UPI Payments**:
+   - Buyers pay using the displayed UPI QR code.
+   - Buyers submit their UTR from the Orders page.
+   - Duplicate UTR references are rejected.
+   - Payments remain pending until independently verified by an authorized administrator.
+   - Administrators can verify or reject UPI references. Decisions are audit-logged and relevant users are notified.
+   - Failed submissions can be retried with a new UTR.
+
+2. **Cash on Delivery (COD)**:
+   - COD orders remain `Not collected` until payment is collected upon delivery.
+   - Authorized collection is recorded separately from delivery status.
+
+3. **Verified Priority Boost (₹49)**:
+   - Boost payment uses the manual UPI QR and UTR workflow.
+   - Priority placement activates only after administrator verification.
+   - Boost payment review and activation are audit-tracked.
+
+4. **Inventory Reservation**:
+   - `expire_abandoned_reservations(timeout_minutes=30)` handles eligible abandoned reservations and releases inventory safely.
+
+5. **Retired Gateway Components**:
+   - Razorpay SDK, automated checkout, signature verification, webhook processing, gateway refunds and Razorpay environment settings have been removed from active application code.
+   - Historical database columns are not automatically dropped. Any database schema cleanup requires a separate backup and explicit approval.
 
 ---
 
 ## 6. Deployment & Operator Recommendations
 
-1. **Production Secrets Configuration**:
-   - In production environments, set `FLASK_ENV=production` and provide a cryptographically random `SECRET_KEY` of at least 32 characters (e.g., generated with `python -c "import secrets; print(secrets.token_hex(32))"`).
-   - Configure a managed PostgreSQL database via `DATABASE_URL=postgresql://user:pass@host:5432/dbname`.
-   - Configure Razorpay API credentials:
-     - `RAZORPAY_KEY_ID`: Your merchant API key ID.
-     - `RAZORPAY_KEY_SECRET`: Your merchant API key secret.
-     - `RAZORPAY_WEBHOOK_SECRET`: Your webhook signing secret configured in Razorpay Dashboard.
+1. **Production Configuration**:
+   - Set a cryptographically random `SECRET_KEY` of at least 32 characters.
+   - Configure a managed PostgreSQL database through `DATABASE_URL`.
+   - Configure required email and image-storage environment settings if those services are enabled.
+
 2. **Administrator Provisioning**:
-   - To create or elevate an administrator, execute:
-     ```bash
-     flask create-admin --email admin@isellora.com --name "Platform Admin" --password "<secure-password>"
-     ```
-   - Avoid manual database tampering or hardcoding admin credentials in code.
-3. **Webhook URL Configuration in Razorpay Dashboard**:
-   - Register webhook URL: `https://yourdomain.com/payment/webhook`.
-   - Select active events: `order.paid`, `payment.captured`, `payment.failed`, `refund.processed`.
-   - Set secret matching `RAZORPAY_WEBHOOK_SECRET`.
+   - Use the documented `flask create-admin` command.
+   - Avoid manual database tampering or hardcoding admin credentials.
+
+3. **UPI Payment Operations**:
+   - Keep the displayed UPI QR details accurate and controlled by the application owner.
+   - Verify UTR submissions against actual bank/UPI transaction records before approving payments.
+   - Never activate a paid boost based only on buyer-submitted reference text.
+
+4. **Release Verification**:
+   - Run the complete test suite and backend compilation checks.
+   - Review the final Git diff.
+   - Obtain explicit approval before GitHub publishing or production deployment.

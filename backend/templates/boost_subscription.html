@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
-{% block title %}Priority Placement (₹49) — Sell First — iSellora{% endblock %}
+{% block title %}Priority Placement (&#8377;49) &mdash; Sell First &mdash; iSellora{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -239,7 +239,7 @@
             Priority Placement
         </div>
         <h1>Sell Your Smartphone First</h1>
-        <p>Boost your smartphone listing to the top of search results and catalog feeds for just ₹49.</p>
+        <p>Boost your smartphone listing to the top of search results and catalog feeds for just &#8377;49.</p>
     </div>
 
     <div class="boost-grid">
@@ -273,7 +273,7 @@
                 </div>
                 <div class="preview-price">{{ listing.formatted_price }}</div>
                 <small style="display: block; color: var(--text-muted); font-size: 12px; margin-top: 4px;">
-                    Listed by {{ listing.seller_name or 'You' }} • Status: {{ listing.approval_status|capitalize }}
+                    Listed by {{ listing.seller_name or 'You' }} &bull; Status: {{ listing.approval_status|capitalize }}
                 </small>
             </div>
         </div>
@@ -294,11 +294,11 @@
                     </p>
                     {% if subscription %}
                         <small style="display: block; font-size: 12px; color: #047857; margin-bottom: 16px;">
-                            Plan: {{ subscription.plan_name }} • Activated: {{ subscription.created_at.strftime('%d %b %Y, %I:%M %p') if subscription.created_at else 'Recent' }}
+                            Plan: {{ subscription.plan_name }} &bull; Activated: {{ subscription.created_at.strftime('%d %b %Y, %I:%M %p') if subscription.created_at else 'Recent' }}
                         </small>
                     {% endif %}
                     <a href="{{ url_for('seller_dashboard') }}" class="btn btn-secondary" style="font-size: 13px; font-weight: 700; padding: 8px 16px; text-decoration: none;">
-                        ← Return to Seller Dashboard
+                        â† Return to Seller Dashboard
                     </a>
                 </div>
             {% else %}
@@ -365,7 +365,7 @@
                 <div class="price-box">
                     <div class="price-row">
                         <span>Priority Placement Subscription</span>
-                        <span>₹49</span>
+                        <span>&#8377;49</span>
                     </div>
                     <div class="price-row">
                         <span>Platform Handling & Taxes</span>
@@ -373,63 +373,42 @@
                     </div>
                     <div class="price-row total">
                         <span>Total Payable</span>
-                        <span>₹49</span>
+                        <span>&#8377;49</span>
                     </div>
                 </div>
 
-                {% if not razorpay_configured %}
-                <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 20px;">
-                    <div style="display: flex; gap: 10px; align-items: flex-start;">
-                        <svg style="width: 20px; height: 20px; color: #b45309; flex-shrink: 0; margin-top: 2px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="12" y1="8" x2="12" y2="12"></line>
-                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                        </svg>
-                        <div style="font-size: 13px; color: #92400e; line-height: 1.45;">
-                            <strong>Razorpay Test Mode Setup Required</strong><br>
-                            To activate ₹49 Priority Placement, set your test keys in <code>backend/.env</code>:
-                            <div style="margin-top: 6px; font-family: monospace; font-size: 12px; background: rgba(0,0,0,0.05); padding: 6px 10px; border-radius: 4px;">
-                                RAZORPAY_KEY_ID=rzp_test_...<br>
-                                RAZORPAY_KEY_SECRET=...
-                            </div>
-                        </div>
-                    </div>
+                                {% if pending_subscription and pending_payment and pending_payment.upi_reference %}
+                <div style="padding:16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:var(--radius-md); margin-bottom:18px;">
+                    <strong style="color:#1d4ed8;">UPI Reference Submitted</strong>
+                    <p style="margin:8px 0 0; font-size:13px;">Your UTR {{ pending_payment.upi_reference }} is awaiting independent admin verification. Priority Boost activates only after verification.</p>
                 </div>
-                <button type="button" class="btn-activate-boost" disabled style="background: #94a3b8; cursor: not-allowed; box-shadow: none; opacity: 0.85;">
-                    <svg style="width: 18px; height: 18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                    Configure Test Keys in backend/.env to Boost
-                </button>
+                {% elif pending_subscription and pending_payment and pending_payment.status == "pending" %}
+                <div style="text-align:center; padding:16px; border:1px solid #e5e7eb; border-radius:var(--radius-md); margin-bottom:18px;">
+                    <h3 style="margin:0 0 8px;">Pay &#8377;49 using UPI</h3>
+                    <p style="font-size:13px; color:var(--text-muted);">Scan this QR code and pay the exact amount.</p>
+                    <img src="{{ url_for('static', filename='images/gpay-qr.jpeg') }}" alt="iSellora UPI QR Code" style="width:220px; max-width:100%; border-radius:12px; margin:12px auto; display:block;">
+                    <p style="font-size:13px;">After payment, enter your UPI transaction reference (UTR) below.</p>
+                </div>
+                <form method="POST" action="{{ url_for('submit_boost_upi_reference', listing_id=listing.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="boost_upi_reference" style="display:block; font-weight:700; margin-bottom:8px;">UPI Transaction Reference / UTR</label>
+                    <input id="boost_upi_reference" name="upi_reference" type="text" minlength="8" maxlength="100" required pattern="[A-Za-z0-9 ]{8,100}" placeholder="Enter your UTR number" style="width:100%; padding:13px; border:1px solid #d1d5db; border-radius:10px; margin-bottom:14px;">
+                    <button type="submit" class="btn-activate-boost">Submit UTR for Verification</button>
+                </form>
                 {% else %}
-                <!-- PAYMENT INTEGRATION NOTICE -->
-                <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 20px;">
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <svg style="width: 20px; height: 20px; color: #2563eb; flex-shrink: 0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                        </svg>
-                        <div style="font-size: 13px; color: #1e40af; line-height: 1.45;">
-                            <strong>Instant Activation via Razorpay</strong><br>
-                            Pay securely using UPI, Cards, or Netbanking. Your smartphone listing will be instantly pinned to #1 in search results upon verified payment.
-                        </div>
-                    </div>
+                <div style="padding:14px 16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:var(--radius-md); margin-bottom:18px;">
+                    <strong>Manual UPI Payment</strong>
+                    <p style="font-size:13px; margin:6px 0 0;">Pay &#8377;49 using the iSellora UPI QR code. Your Priority Boost will activate after admin verification.</p>
                 </div>
-
-                <div id="boostStatusBox" style="display: none; padding: 12px 16px; border-radius: var(--radius-md); font-size: 13px; font-weight: 600; margin-bottom: 16px;"></div>
-
-                <!-- ACTIVATION BUTTON -->
-                <button type="button" id="btnPayBoost" class="btn-activate-boost">
-                    <svg style="width: 18px; height: 18px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                    </svg>
-                    Pay ₹49 & Activate Priority Placement
-                </button>
+                <form method="POST" action="{{ url_for('seller_boost_create_order', listing_id=listing.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-activate-boost">Continue to &#8377;49 UPI Payment</button>
+                </form>
                 {% endif %}
 
                 <div style="text-align: center; margin-top: 14px;">
                     <a href="{{ url_for('seller_dashboard') }}" style="font-size: 13px; color: var(--text-muted); text-decoration: none;">
-                        ← Return to Seller Dashboard
+                        â† Return to Seller Dashboard
                     </a>
                 </div>
             {% endif %}
@@ -442,139 +421,4 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<script>
-    const btnPayBoost = document.getElementById('btnPayBoost');
-    const boostStatusBox = document.getElementById('boostStatusBox');
-
-    function showBoostStatus(message, type) {
-        if (!boostStatusBox) return;
-        boostStatusBox.style.display = 'block';
-        if (type === 'error') {
-            boostStatusBox.style.background = '#fef2f2';
-            boostStatusBox.style.color = '#991b1b';
-            boostStatusBox.style.border = '1px solid #fecaca';
-        } else if (type === 'success') {
-            boostStatusBox.style.background = '#ecfdf5';
-            boostStatusBox.style.color = '#065f46';
-            boostStatusBox.style.border = '1px solid #a7f3d0';
-        } else {
-            boostStatusBox.style.background = '#eff6ff';
-            boostStatusBox.style.color = '#1e40af';
-            boostStatusBox.style.border = '1px solid #bfdbfe';
-        }
-        boostStatusBox.textContent = message;
-    }
-
-    if (btnPayBoost) {
-        btnPayBoost.addEventListener('click', function () {
-            btnPayBoost.disabled = true;
-            showBoostStatus("Initializing secure checkout...", "info");
-
-            fetch("{{ url_for('seller_boost_create_order', listing_id=listing.id) }}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": "{{ csrf_token() }}"
-                }
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (!data.success) {
-                    showBoostStatus(data.error || "Unable to initiate payment.", "error");
-                    btnPayBoost.disabled = false;
-                    return;
-                }
-
-                showBoostStatus("Opening Razorpay payment gateway...", "info");
-                const rzp = data.razorpay;
-
-                const options = {
-                    key: rzp.key_id,
-                    amount: rzp.amount_paise,
-                    currency: rzp.currency,
-                    name: "iSellora Marketplace",
-                    description: "Priority Placement (₹49) — {{ listing.brand }} {{ listing.model }}",
-                    order_id: rzp.razorpay_order_id,
-                    prefill: rzp.prefill,
-                    theme: {
-                        color: "#b45309"
-                    },
-                    handler: function (response) {
-                        showBoostStatus("Payment authorized! Verifying signature...", "info");
-
-                        fetch("{{ url_for('seller_boost_verify', listing_id=listing.id) }}", {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "X-CSRFToken": "{{ csrf_token() }}"
-                            },
-                            body: JSON.stringify({
-                                razorpay_order_id: response.razorpay_order_id,
-                                razorpay_payment_id: response.razorpay_payment_id,
-                                razorpay_signature: response.razorpay_signature
-                            })
-                        })
-                        .then(r => r.json())
-                        .then(verifyData => {
-                            if (verifyData.success) {
-                                showBoostStatus("Priority Placement activated! Redirecting...", "success");
-                                window.location.href = verifyData.redirect_url || "{{ url_for('seller_dashboard') }}";
-                            } else {
-                                showBoostStatus(verifyData.error || "Signature verification failed.", "error");
-                                btnPayBoost.disabled = false;
-                            }
-                        })
-                        .catch(err => {
-                            showBoostStatus("Verification network error. Status will update via webhook reconciliation.", "error");
-                            btnPayBoost.disabled = false;
-                        });
-                    },
-                    modal: {
-                        ondismiss: function () {
-                            showBoostStatus("Payment cancelled. Your listing remains standard until boosted.", "error");
-                            btnPayBoost.disabled = false;
-                            fetch("{{ url_for('payment_failed') }}", {
-                                method: "POST",
-                                headers: {
-                                    "Content-Type": "application/json",
-                                    "X-CSRFToken": "{{ csrf_token() }}"
-                                },
-                                body: JSON.stringify({
-                                    razorpay_order_id: rzp.razorpay_order_id,
-                                    error_code: "MODAL_DISMISSED",
-                                    error_description: "Seller closed the priority boost checkout window."
-                                })
-                            });
-                        }
-                    }
-                };
-
-                const rzpInstance = new Razorpay(options);
-                rzpInstance.on('payment.failed', function (resp) {
-                    showBoostStatus("Payment failed: " + (resp.error.description || "Transaction declined."), "error");
-                    btnPayBoost.disabled = false;
-                    fetch("{{ url_for('payment_failed') }}", {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "X-CSRFToken": "{{ csrf_token() }}"
-                        },
-                        body: JSON.stringify({
-                            razorpay_order_id: rzp.razorpay_order_id,
-                            error_code: resp.error.code,
-                            error_description: resp.error.description
-                        })
-                    });
-                });
-
-                rzpInstance.open();
-            })
-            .catch(err => {
-                showBoostStatus("Network error connecting to payment gateway.", "error");
-                btnPayBoost.disabled = false;
-            });
-        });
-    }
-</script>
 {% endblock %}

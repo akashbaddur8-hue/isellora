@@ -1,4 +1,4 @@
-"""
+﻿"""
 Order lifecycle, state transitions, validation, and audit logging service.
 """
 import uuid
@@ -57,6 +57,9 @@ def create_order(
     Creates an order with server-side price calculation and atomic reservation.
     Returns (order, error_message).
     """
+    if delivery_method not in ("pickup", "shipping"):
+        return None, "Invalid delivery method."
+
     if not checkout_token:
         checkout_token = str(uuid.uuid4())
 
@@ -80,14 +83,12 @@ def create_order(
     delivery_charge_paise = 0 if delivery_method == "pickup" else STANDARD_SHIPPING_CHARGE_PAISE
     total_paise = price_paise + delivery_charge_paise
 
-    if payment_method not in ("cod", "razorpay", "upi"):
+    if payment_method not in ("cod", "upi"):
         release_listing_reservation(listing_id)
         return None, "Invalid payment method."
 
     order_payment_method = payment_method
-    if payment_method == "razorpay":
-        initial_payment_status = "created"
-    elif payment_method == "upi":
+    if payment_method == "upi":
         initial_payment_status = "pending"
     else:
         initial_payment_status = "Not collected"

@@ -1,65 +1,87 @@
 # iSellora Implementation Status Report
 
-**Status Date**: October 2026  
-**System Version**: 2.1.0  
-**Overall Status**: Completed & Fully Verified  
+**Status Date**: December 2026
+**System Version**: 2.1.0
+**Payment Architecture**: Manual UPI + Cash on Delivery (COD)
+**Razorpay**: Removed from active application code and dependencies
+**Verification Status**: Full test suite passed; final release review pending
 
 ---
 
 ## 1. Feature Completion Matrix
 
-| Requirement / Module | Target State | Completed Status | Verification Notes |
-|---|---|---|---|
-| **Phase 0 Audit** | Complete inspection & `PROJECT_AUDIT.md` | Completed | 9 evaluation criteria documented without secret exposure. |
-| **Relational Database** | Replace JSON with SQLAlchemy | Completed | 11 relational models implemented (including `Payment` and `WebhookEvent`); SQLite (dev/test) & PostgreSQL (prod). |
-| **Data Migration** | Safe, idempotent legacy import | Completed | Migrated legacy records with 0 data loss. Payment schema migration applied with pre-migration backups. |
-| **Authentication** | Registration, login, password hashing | Completed | Werkzeug `scrypt` hashing, email normalization, rate limiting, password strength tests passing. |
-| **CSRF Protection** | Active Flask-WTF protection on all forms | Completed | CSRFProtect active globally; hidden tokens on forms; inbound webhooks securely signature-verified. |
-| **Authorization Controls** | Strict role and ownership checks | Completed | Buyers shielded from other orders; sellers restricted to own listings; non-admins blocked from `/admin`. |
-| **Inventory Concurrency** | Single-unit listing reservation | Completed | Database-enforced atomic conditional updates. Concurrency test proves item cannot be sold twice. |
-| **Catalog Search & Filter** | Server-side discovery & pagination | Completed | Search across brand/model/desc, filters for brand, price, condition, storage, RAM, sorting & pagination. |
-| **Condition Disclosures** | Mandatory damage & history fields | Completed | Structured disclosures for screen, body, battery, repair, display, accessories, and locks. |
-| **Razorpay Online Checkout** | Official SDK & Checkout integration | Completed | Server-side paise amounts, HMAC signature validation (`/payment/verify`), modal launch, failure logging. |
-| **Cash on Delivery (COD)** | Independent COD workflow & authorized collection | Completed | Initial status `Not collected`; delivery decoupled from payment; authorized collection workflow. |
-| **Webhook Reconciliation** | Async signature-verified webhook processing | Completed | `POST /payment/webhook` with `X-Razorpay-Signature` validation, deduplication via `WebhookEvent`, handles `order.paid`, `payment.captured`, `payment.failed`, `refund.processed`. |
-| **Priority Placement (₹49)**| Verified boost activation via Razorpay | Completed | Server-side 4900 paise pricing, authentic signature verification, pins boosted device #1 in catalog search. |
-| **Reservation Expiry** | Expire abandoned checkout locks | Completed | `expire_abandoned_reservations(timeout_minutes=30)` safely releases uncompleted reservations back to `available`. |
-| **Admin Refunds** | Gateway refund execution & audit log | Completed | `POST /admin/payment/<id>/refund` calls Razorpay refund API, updates payment/order, records `AuditEvent`. |
-| **Order State Machine** | Strict transitions & courier tracking | Completed | `Pending` → `Confirmed` → `Shipped` → `Delivered` / `Cancelled`. Immutable audit history logging. |
-| **Seller & Admin Dashboards**| Sales overview, moderation, subscriptions | Completed | Calculated DB metrics, moderation actions, verified priority boost counts and revenue tracking. |
-| **Frontend UI/UX** | Responsive, cohesive design system | Completed | Cohesive design system, interactive Razorpay modal launch, status notices, zero console errors. |
-| **Automated Testing** | Pytest test suite | Completed | 81 automated tests passing with 100% success rate across all modules. |
-| **Configuration & Hygiene**| Consolidated UTF-8 requirements, .env.example | Completed | Single `requirements.txt`, safe `.env.example`, `.dockerignore`, `.gitignore`, comprehensive docs. |
+| Requirement / Module | Current Implementation |
+|---|---|
+| Relational Database | SQLAlchemy models with SQLite development/testing and PostgreSQL production support. |
+| Authentication | Registration, login, password hashing, email normalization and rate limiting. |
+| CSRF Protection | Global Flask-WTF CSRF protection on forms. |
+| Authorization Controls | Role, ownership and admin authorization checks. |
+| Inventory Concurrency | Atomic single-unit listing reservation and inventory protection. |
+| Catalog Search & Filter | Server-side search, filtering, sorting and pagination. |
+| Condition Disclosures | Structured smartphone condition, damage, battery and repair disclosures. |
+| Manual UPI Payments | QR-based payment, buyer UTR submission, duplicate-reference validation and retry after rejection. |
+| UPI Administration | Admin verification/rejection, audit events and buyer/seller notifications. |
+| Cash on Delivery | COD orders start with `Not collected`; authorized collection is recorded after delivery. |
+| Priority Placement (₹49) | Manual UPI payment and UTR review; boost activates only after admin verification. |
+| Reservation Expiry | Eligible abandoned reservations expire after 30 minutes. |
+| Order State Machine | Validated order transitions and audit history. |
+| Seller & Admin Dashboards | Listing moderation, order/payment review and database-calculated metrics. |
+| Frontend UI/UX | Responsive Jinja templates for marketplace, checkout, orders and admin workflows. |
+| Configuration | Environment-based configuration and documented setup. |
+| Automated Testing | 115 tests passed in 28.75 seconds after payment gateway removal. |
 
 ---
 
-## 2. Test Execution Summary
+## 2. Current Payment Workflow
 
-- **Total Tests Collected**: 81
-- **Passed**: 81 (100%)
-- **Failed**: 0
-- **Execution Time**: ~14.0 seconds
-- **Test Command**: `pytest -v`
+### Manual UPI
+- Buyer scans the UPI QR code and completes payment using their UPI application.
+- Buyer submits the UTR from the Orders page.
+- The application validates the UTR and rejects duplicate references.
+- Payment remains pending until an authorized administrator independently verifies it.
+- Administrators can verify or reject submitted references.
+- Payment review is recorded through audit events and relevant notifications.
+- A rejected/failed submission can be retried with a new UTR.
 
-### Coverage Breakdown:
-- `tests/test_razorpay_integration.py` (20 tests): Server-side amounts in paise, Razorpay order creation, checkout signature verification, order confirmation, forged signature rejection, order ID mismatch rejection, ownership enforcement, callback idempotency, payment failure tracking, COD separation, COD collection upon delivery, webhook signature verification, `order.paid`, `payment.captured`, `payment.failed`, webhook deduplication, priority boost 4900 paise order creation, verified boost activation, boost idempotency, abandoned reservation expiry, administrative refund workflow, refund validation boundaries.
-- `tests/test_security_audit.py` (26 tests): Privilege escalation prevention, signup role tampering rejection, verified admin requirement, production secret and database URL validation, boost checkbox tampering rejection, shipping order transition enforcement, payment decoupling, redirect safety, support ticket ownership, price and pagination boundary fuzzing.
-- `tests/test_boost_subscription.py` (5 tests): Boost page access control, catalog priority placement ranking, admin dashboard revenue metrics.
-- `tests/test_orders.py` (5 tests): Server-side price calculation, single-unit inventory race condition, duplicate token idempotency, status transitions, cancellation inventory release.
-- `tests/test_auth.py` (6 tests): Registration, duplicate prevention, password strength enforcement, login, invalid credentials, logout invalidation.
-- `tests/test_authorization.py` (8 tests): Order shielding, listing edit/delete protection, admin dashboard protection, moderation authorization, self-purchase blocking, admin portal isolation.
-- `tests/test_features.py` (4 tests): Custom 404 error page, printable invoice access control, verified review submission, wishlist toggle and display.
-- `tests/test_listings.py` (5 tests): Creation validation, image magic-byte verification, unapproved listing isolation, edit re-moderation, catalog filtering.
-- `tests/test_csrf.py` (1 test): Global CSRF token enforcement.
-- `tests/test_migration.py` (1 test): Legacy data migration and idempotency.
+### Cash on Delivery
+- Buyer places an order without online payment.
+- Payment status remains `Not collected` until collection upon delivery.
+- Authorized collection is recorded in the order workflow.
+
+### Priority Boost
+- Boost price: ₹49 (4900 paise).
+- Seller submits UPI payment reference.
+- Administrator verifies payment before activation.
+- Verified boost activation is time-limited and audit-tracked.
+
+### Removed Gateway Features
+- Razorpay SDK and automated checkout integration.
+- Razorpay payment signature verification.
+- Razorpay webhook processing.
+- Razorpay gateway refunds.
+- Razorpay environment configuration and frontend checkout scripts.
 
 ---
 
-## 3. Production Deployment & Gateway Credentials
+## 3. Test Execution Summary
 
-### Razorpay Configuration:
-- `RAZORPAY_KEY_ID`: Server-side API key id (Test mode: `rzp_test_...`, Live mode: `rzp_live_...`).
-- `RAZORPAY_KEY_SECRET`: Secret key for signature verification and order creation.
-- `RAZORPAY_WEBHOOK_SECRET`: Secret key for validating incoming webhook payloads via HMAC SHA-256.
+The historical test counts from earlier releases are not treated as current verification results.
 
-All secrets remain strictly on the server and are excluded from Git repositories, release archives, container images, and log files.
+**Final verification:** 115 passed in 28.75s
+**Command:** `.\venu\Scripts\python.exe -m pytest -q`
+
+The final test count and result must be recorded only after the current codebase completes the full test suite.
+
+---
+
+## 4. Production Readiness Checklist
+
+- [x] Complete final Razorpay scan in active backend source, dependencies and environment example files.
+- [ ] Review remaining documentation and historical diagnostic files.
+- [x] Run full pytest suite — 115 passed.
+- [x] Run backend Python compilation checks — Exit code 0.
+- [ ] Review Git status and final diff.
+- [ ] Confirm production environment contains required non-payment configuration.
+- [ ] Obtain explicit approval before GitHub publish or deployment.
+
+**Important:** Legacy database columns are not automatically dropped during this source-code cleanup. Any production database schema migration requires a separate backup and explicit approval.

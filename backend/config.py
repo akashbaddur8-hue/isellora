@@ -1,4 +1,4 @@
-"""
+﻿"""
 Application configuration environments for iSellora.
 """
 import os
@@ -20,21 +20,21 @@ if os.path.exists(root_env_path):
 
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "isellora-development-fallback-secret-key-32-chars-min!!")
-    
+
     # Database
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    
+
     # Uploads
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", 50 * 1024 * 1024))
     UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
     ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
-    
+
     # Session & Security
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.environ.get("SESSION_COOKIE_SECURE", "False").lower() in ("true", "1", "t")
-    
+
     # Admin
     ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "admin@isellora.local").strip().lower()
 
@@ -42,11 +42,6 @@ class Config:
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = 3600 * 24  # 24 hours
 
-    # Razorpay Payment Gateway Configuration (Test Mode Only)
-    RAZORPAY_KEY_ID = (os.environ.get("RAZORPAY_KEY_ID") or "").strip()
-    RAZORPAY_KEY_SECRET = (os.environ.get("RAZORPAY_KEY_SECRET") or "").strip()
-    RAZORPAY_WEBHOOK_SECRET = (os.environ.get("RAZORPAY_WEBHOOK_SECRET") or "").strip()
-    RAZORPAY_CURRENCY = "INR"
 
     # Email / SMTP Configuration
     MAIL_SERVER = (os.environ.get("MAIL_SERVER") or "").strip()
@@ -99,39 +94,6 @@ class Config:
             "default_sender": (os.environ.get("MAIL_DEFAULT_SENDER") or mail_username or "no-reply@isellora.local").strip()
         }
 
-    @classmethod
-    def validate_razorpay(cls):
-        """
-        Validates Razorpay Test Mode configuration at startup without printing secret values.
-        Enforces Test Mode strictly and checks for missing required environment variables.
-        """
-        key_id = (os.environ.get("RAZORPAY_KEY_ID") or "").strip()
-        key_secret = (os.environ.get("RAZORPAY_KEY_SECRET") or "").strip()
-        webhook_secret = (os.environ.get("RAZORPAY_WEBHOOK_SECRET") or "").strip()
-
-        # Strict constraint: Never allow live keys in this build
-        if key_id.startswith("rzp_live"):
-            raise RuntimeError(
-                "CRITICAL SECURITY RESTRICTION: Live Razorpay key detected. "
-                "Only Razorpay Test Mode ('rzp_test_...') is permitted. "
-                "Please replace with a Test Mode key in backend/.env."
-            )
-
-        missing = []
-        if not key_id or key_id == "rzp_test_placeholder_key_id":
-            missing.append("RAZORPAY_KEY_ID")
-        if not key_secret or key_secret == "placeholder_razorpay_secret_key":
-            missing.append("RAZORPAY_KEY_SECRET")
-
-        return {
-            "configured": len(missing) == 0,
-            "missing": missing,
-            "has_webhook_secret": bool(webhook_secret and webhook_secret != "placeholder_razorpay_webhook_secret"),
-            "masked_key_id": (key_id[:8] + "..." + key_id[-4:]) if len(key_id) > 12 else (key_id if key_id else "Not Set")
-        }
-
-
-
 AUTHORITATIVE_DB_PATH = os.path.join(INSTANCE_DIR, "isellora.db")
 os.makedirs(INSTANCE_DIR, exist_ok=True)
 
@@ -153,6 +115,13 @@ class DevelopmentConfig(Config):
     else:
         SQLALCHEMY_DATABASE_URI = _env_db
 
+    # Keep Neon PostgreSQL connections healthy and recycle stale connections.
+    if SQLALCHEMY_DATABASE_URI.startswith(("postgresql://", "postgresql+")):
+        SQLALCHEMY_ENGINE_OPTIONS = {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+        }
+
 
 class TestingConfig(Config):
     TESTING = True
@@ -161,9 +130,6 @@ class TestingConfig(Config):
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     WTF_CSRF_ENABLED = False  # Enabled selectively in CSRF-specific tests
     SECRET_KEY = "test-secret-key-for-unit-and-integration-tests"
-    RAZORPAY_KEY_ID = "rzp_test_mock_key_id_123"
-    RAZORPAY_KEY_SECRET = "mock_secret_key_456"
-    RAZORPAY_WEBHOOK_SECRET = "mock_webhook_secret_789"
 
 
 KNOWN_INSECURE_SECRETS = {
@@ -181,6 +147,10 @@ class ProductionConfig(Config):
     SESSION_COOKIE_SECURE = True
     SECRET_KEY = os.environ.get("SECRET_KEY")
     SQLALCHEMY_DATABASE_URI = _clean_db_url(os.environ.get("DATABASE_URL"))
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+    }
 
     @classmethod
     def validate_production(cls):

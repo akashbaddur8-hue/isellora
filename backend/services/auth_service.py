@@ -1,4 +1,4 @@
-"""
+﻿"""
 Authentication, rate limiting, and password policy service.
 """
 from datetime import datetime, timezone, timedelta
@@ -16,12 +16,12 @@ def is_rate_limited(identifier: str) -> bool:
     """Checks if an IP or email is temporarily locked out due to excessive failed attempts."""
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(minutes=LOCKOUT_MINUTES)
-    
+
     attempts = FAILED_ATTEMPTS.get(identifier, [])
     # Keep only recent attempts within the lockout window
     recent_attempts = [ts for ts in attempts if ts > cutoff]
     FAILED_ATTEMPTS[identifier] = recent_attempts
-    
+
     return len(recent_attempts) >= MAX_FAILED_ATTEMPTS
 
 
@@ -65,7 +65,7 @@ def validate_phone(phone: str) -> bool:
 RESERVED_USERNAMES = {
     "admin", "administrator", "root", "support", "help", "api", "auth",
     "login", "signup", "register", "logout", "account", "profile", "seller",
-    "buyer", "orders", "wishlist", "checkout", "payment", "razorpay", "isellora"
+    "buyer", "orders", "wishlist", "checkout", "payment", "isellora"
 }
 
 

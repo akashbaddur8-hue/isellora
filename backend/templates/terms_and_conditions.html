@@ -1,0 +1,419 @@
+
+{% extends "base.html" %}
+
+{% block title %}Terms & Conditions | iSellora{% endblock %}
+
+{% block content %}
+<style>
+    .terms-page {
+        max-width: 1000px;
+        margin: 45px auto;
+        padding: 0 20px 60px;
+        color: #292344;
+    }
+
+    .terms-header {
+        background: linear-gradient(135deg, #211344, #5125a5, #8155ff);
+        color: white;
+        padding: 45px 30px;
+        border-radius: 22px;
+        margin-bottom: 28px;
+        box-shadow: 0 12px 35px rgba(81, 37, 165, .18);
+    }
+
+    .terms-header h1 {
+        font-size: clamp(28px, 5vw, 40px);
+        margin: 0 0 12px;
+        font-weight: 800;
+    }
+
+    .terms-header p {
+        margin: 0;
+        color: #e9ddff;
+        line-height: 1.7;
+    }
+
+    .terms-card {
+        background: #fff;
+        border: 1px solid #e9e2fa;
+        border-radius: 18px;
+        padding: 26px;
+        margin-bottom: 18px;
+        box-shadow: 0 5px 20px rgba(42, 24, 90, .045);
+    }
+
+    .terms-card h2 {
+        color: #5524a5;
+        font-size: 21px;
+        margin: 0 0 13px;
+    }
+
+    .terms-card p,
+    .terms-card li {
+        color: #554f68;
+        line-height: 1.8;
+        font-size: 15px;
+    }
+
+    .terms-card ul {
+        padding-left: 22px;
+        margin-bottom: 0;
+    }
+
+    .terms-card li {
+        margin-bottom: 7px;
+    }
+
+    .terms-card a {
+        color: #7138d4;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .terms-card a:hover {
+        text-decoration: underline;
+    }
+
+    .terms-date {
+        display: inline-block;
+        background: rgba(255,255,255,.15);
+        border: 1px solid rgba(255,255,255,.25);
+        padding: 7px 13px;
+        border-radius: 30px;
+        font-size: 13px;
+        margin-top: 18px;
+    }
+
+    @media(max-width:600px) {
+        .terms-page {
+            margin-top: 25px;
+            padding-left: 14px;
+            padding-right: 14px;
+        }
+
+        .terms-header {
+            padding: 30px 22px;
+        }
+
+        .terms-card {
+            padding: 21px;
+        }
+    }
+</style>
+
+<div class="terms-page">
+
+    <section class="terms-header">
+        <h1>Terms & Conditions</h1>
+        <p>
+            Please read these terms carefully before using iSellora.
+            They explain the rules and responsibilities applicable
+            to buyers, sellers and visitors of our smartphone marketplace.
+        </p>
+        <span class="terms-date">Effective Date: 23 November 2026</span>
+    </section>
+
+    <section class="terms-card">
+        <h2>1. Acceptance of Terms</h2>
+        <p>
+            Welcome to iSellora, an online marketplace for buying
+            and selling pre-owned smartphones.
+        </p>
+        <p>
+            By accessing or using our website, creating an account,
+            publishing a listing or placing an order, you agree to
+            these Terms & Conditions and our Privacy Policy.
+        </p>
+        <p>
+            If you do not agree with these terms, please do not use
+            the platform.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>2. Eligibility and User Accounts</h2>
+        <ul>
+            <li>You must be legally capable of entering into a binding transaction under applicable law.</li>
+            <li>You must provide accurate and up-to-date account information.</li>
+            <li>You are responsible for maintaining the confidentiality of your login credentials.</li>
+            <li>You must notify us if you suspect unauthorised access to your account.</li>
+            <li>You must not create accounts using another person's identity or misleading information.</li>
+        </ul>
+    </section>
+
+    <section class="terms-card">
+        <h2>3. Buyer Responsibilities</h2>
+        <p>When purchasing a smartphone through iSellora, buyers agree to:</p>
+        <ul>
+            <li>Review the listing description, photographs, specifications and condition before ordering.</li>
+            <li>Provide accurate contact, delivery and order information.</li>
+            <li>Use only the payment methods and instructions presented through the platform.</li>
+            <li>Never share an OTP, UPI PIN, card PIN or banking password with anyone.</li>
+            <li>Contact support promptly if an order or payment issue occurs.</li>
+        </ul>
+        <p>
+            Buyers should carefully review the available product information
+            and ask relevant questions before completing a purchase.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>4. Seller Responsibilities</h2>
+        <p>Sellers using iSellora agree to:</p>
+        <ul>
+            <li>List only smartphones they are legally entitled to sell.</li>
+            <li>Provide accurate brand, model, storage, condition and pricing information.</li>
+            <li>Upload genuine photographs that fairly represent the device.</li>
+            <li>Disclose known defects, repairs, damage and relevant functional issues.</li>
+            <li>Not list stolen, counterfeit, unlawfully obtained or prohibited products.</li>
+            <li>Respond honestly to buyer enquiries and fulfil accepted orders.</li>
+            <li>Provide accurate shipping and tracking information when applicable.</li>
+        </ul>
+        <p>
+            Sellers remain responsible for the accuracy and legality
+            of their listings and their obligations in each transaction.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>5. Listings and Platform Moderation</h2>
+        <p>
+            Listings may be reviewed before becoming publicly visible.
+            Submission of a listing does not guarantee approval.
+        </p>
+        <ul>
+            <li>iSellora may approve, reject, hide or remove listings that violate platform rules.</li>
+            <li>Misleading descriptions, false photographs and suspicious pricing may result in review.</li>
+            <li>Listings must not contain unlawful, abusive or deceptive content.</li>
+            <li>Users must not manipulate listing visibility, reviews or marketplace activity.</li>
+        </ul>
+    </section>
+
+    <section class="terms-card">
+        <h2>6. Pricing and Priority Placement</h2>
+        <p>
+            Sellers are responsible for entering accurate listing prices.
+            Prices and applicable charges should be reviewed before
+            confirming a transaction.
+        </p>
+        <p>
+            iSellora may offer optional paid promotional features,
+            including Priority Placement, when available.
+        </p>
+        <ul>
+            <li>The applicable promotional fee and payment instructions will be displayed before payment.</li>
+            <li>The current Priority Placement offer may carry a fee of ₹49.</li>
+            <li>Where the feature requires listing approval, promotional placement becomes active only after the required approval and successful payment verification.</li>
+            <li>Promotional placement is subject to the feature conditions displayed when the service is purchased.</li>
+            <li>Submitting a listing or selecting a promotional option does not itself confirm successful payment.</li>
+        </ul>
+    </section>
+
+    <section class="terms-card">
+        <h2>7. Payments and Payment Verification</h2>
+        <p>
+            iSellora currently supports Cash on Delivery (COD) and
+            manually verified UPI payments only. Online payment gateway
+            services are not currently supported.
+        </p>
+        <ul>
+            <li>Payment options may vary depending on availability and platform configuration.</li>
+            <li>For manual UPI payments, buyers may be asked to submit a transaction reference for verification.</li>
+            <li>Submitting a payment reference does not automatically mean that payment has been confirmed.</li>
+            <li>Orders and promotional services remain subject to applicable payment verification.</li>
+            <li>Users must not submit false payment references or claim payments that were not completed.</li>
+        </ul>
+        <p>
+            Never share your UPI PIN, OTP, card PIN or banking password
+            with anyone claiming to represent iSellora.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>8. Orders, Shipping and Delivery</h2>
+        <p>
+            Order processing, pickup, shipping and delivery arrangements
+            depend on the options presented during checkout.
+        </p>
+        <ul>
+            <li>Buyers must provide a valid delivery address and contact number when required.</li>
+            <li>Local Pickup is available at no additional delivery charge (₹0).</li>
+            <li>Insured Courier delivery currently carries a fixed shipping charge of ₹150, displayed during checkout.</li>
+            <li>Tracking details may be provided when supported by the selected delivery service.</li>
+            <li>Delivery timelines are estimates and may be affected by courier operations, location or circumstances beyond our control.</li>
+            <li>Buyers and sellers should cooperate to resolve delivery-related issues.</li>
+        </ul>
+    </section>
+
+    <section class="terms-card">
+        <h2>9. Cancellations, Refunds and Disputes</h2>
+        <p>
+            Cancellation, refund and dispute requests are handled
+            according to the applicable transaction conditions,
+            platform policies and relevant law.
+        </p>
+        <ul>
+            <li>Users should contact support promptly when a transaction problem occurs.</li>
+            <li>Payment verification and order status may be reviewed before a refund decision.</li>
+            <li>Users may be asked to provide relevant transaction details or supporting evidence.</li>
+            <li>Refund eligibility and processing timelines depend on the payment method and circumstances of the transaction.</li>
+            <li>Submitting a dispute does not guarantee a particular outcome.</li>
+        </ul>
+        <p>
+            Do not assume an order is cancelled or a refund is approved
+            until confirmation is provided through the appropriate
+            platform communication.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>10. Prohibited Activities</h2>
+        <p>Users must not:</p>
+        <ul>
+            <li>Sell stolen, counterfeit or unlawfully obtained devices.</li>
+            <li>Provide false identity, payment or delivery information.</li>
+            <li>Attempt to defraud buyers, sellers or the platform.</li>
+            <li>Upload malicious files, harmful links or abusive content.</li>
+            <li>Attempt to access another user's account or private information.</li>
+            <li>Interfere with website security or normal platform operations.</li>
+            <li>Use automated methods to abuse listings, orders or marketplace features.</li>
+            <li>Use iSellora for any unlawful purpose.</li>
+        </ul>
+    </section>
+
+    <section class="terms-card">
+        <h2>11. Account Suspension and Termination</h2>
+        <p>
+            iSellora may restrict, suspend or terminate access to
+            an account where there is a reasonable concern involving:
+        </p>
+        <ul>
+            <li>Violation of these Terms & Conditions.</li>
+            <li>Fraud, impersonation or suspicious transactions.</li>
+            <li>Repeated misleading or prohibited listings.</li>
+            <li>Threats to platform security or other users.</li>
+            <li>Requirements under applicable law.</li>
+        </ul>
+        <p>
+            Where appropriate and legally permitted, users may contact
+            support to request a review of an account-related decision.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>12. Third-Party Services</h2>
+        <p>
+            iSellora may rely on independent third-party providers
+            for payment processing, hosting, image storage, email
+            communication and delivery services.
+        </p>
+        <p>
+            Such services may be governed by their own terms and
+            privacy policies. Their availability and performance
+            may be outside iSellora's direct control.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>13. Intellectual Property</h2>
+        <p>
+            Website design, branding, logos, text and other platform
+            materials may be protected by applicable intellectual
+            property laws.
+        </p>
+        <p>
+            Users must not copy, reproduce, distribute or commercially
+            exploit platform materials without appropriate permission.
+        </p>
+        <p>
+            Sellers retain responsibility for ensuring that photographs
+            and content they upload do not violate another person's
+            intellectual property rights.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>14. Platform Availability and Disclaimer</h2>
+        <p>
+            We aim to keep iSellora available and functioning properly,
+            but uninterrupted or error-free service cannot be guaranteed.
+        </p>
+        <p>
+            iSellora provides marketplace services to help buyers
+            and sellers connect. Unless expressly stated otherwise,
+            transactions are between the relevant buyer and seller.
+        </p>
+        <p>
+            Nothing in these terms excludes or limits any consumer
+            rights or legal responsibilities that cannot lawfully
+            be excluded or limited.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>15. Limitation of Liability</h2>
+        <p>
+            To the extent permitted by applicable law, iSellora
+            is not responsible for losses arising from inaccurate
+            information supplied by users, independent third-party
+            service interruptions or circumstances beyond reasonable
+            control.
+        </p>
+        <p>
+            This section does not exclude liability where such
+            exclusion is prohibited by applicable law, including
+            legally protected consumer rights.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>16. Changes to These Terms</h2>
+        <p>
+            We may revise these Terms & Conditions when our services,
+            platform features or applicable legal requirements change.
+        </p>
+        <p>
+            Updated terms will be published on this page with a revised
+            effective date. Continued use of the platform after
+            applicable changes may be subject to the updated terms.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>17. Governing Law</h2>
+        <p>
+            These terms are subject to the applicable laws of India.
+            Any disputes will be handled by the competent authorities
+            or courts having jurisdiction under applicable law.
+        </p>
+        <p>
+            Nothing in this section takes away any consumer rights
+            or remedies available under applicable Indian law.
+        </p>
+    </section>
+
+    <section class="terms-card">
+        <h2>18. Contact and Support</h2>
+        <p>
+            For questions about these terms, orders, payments,
+            complaints or disputes, contact our support team:
+        </p>
+        <ul>
+            <li>
+                <strong>Email:</strong>
+                <a href="mailto:isellorasupport@gmail.com">
+                    isellorasupport@gmail.com
+                </a>
+            </li>
+            <li>
+                <strong>WhatsApp:</strong>
+                <a href="https://wa.me/919019383879"
+                   target="_blank" rel="noopener noreferrer">
+                    +91 90193 83879
+                </a>
+            </li>
+        </ul>
+    </section>
+
+</div>
+{% endblock %}

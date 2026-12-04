@@ -1,13 +1,10 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#4f46e5">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    {% if razorpay_key_id %}
-    <meta name="razorpay-key-id" content="{{ razorpay_key_id }}">
-    {% endif %}
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/favicon.png') }}">
@@ -76,7 +73,7 @@
         body {
             font-family: var(--font-sans);
             background-color: #ffffff;
-            background-image: 
+            background-image:
                 radial-gradient(ellipse 70% 40% at 15% -5%, rgba(238, 242, 255, 0.85) 0%, rgba(255, 255, 255, 0) 65%),
                 radial-gradient(ellipse 60% 40% at 85% 10%, rgba(240, 249, 255, 0.85) 0%, rgba(255, 255, 255, 0) 65%),
                 radial-gradient(ellipse 50% 30% at 50% 100%, rgba(250, 245, 255, 0.6) 0%, rgba(255, 255, 255, 0) 70%);
@@ -783,7 +780,7 @@
                             </svg>
                             Safe Fulfillment Policy:
                         </strong>
-                        Manual UPI transfers must be verified by iSellora through the receiving bank or UPI account after the buyer submits the UTR. For Cash on Delivery (COD), payment is collected only after the device is inspected at handover or delivery. Razorpay online payments are currently unavailable.
+                        Manual UPI transfers must be verified by iSellora through the receiving bank or UPI account after the buyer submits the UTR. For Cash on Delivery (COD), payment is collected only after the device is inspected at handover or delivery.
                     </div>
                 </div>
 
@@ -805,9 +802,18 @@
                         <li><a href="{{ url_for('orders') }}">Order Tracking</a></li>
                         <li><a href="{{ url_for('support') }}">Condition Standards</a></li>
                         <li><a href="{{ url_for('support') }}">Dispute Policy</a></li>
+                        <li><a href="https://wa.me/919019383879" target="_blank" rel="noopener noreferrer">WhatsApp Support</a></li>
+                        <li><a href="mailto:isellorasupport@gmail.com">Email Support</a></li>
                     </ul>
                 </div>
 
+                <div class="footer-col">
+                    <h5>Legal</h5>
+                    <ul>
+                        <li><a href="{{ url_for('privacy_policy') }}">Privacy Policy</a></li>
+                        <li><a href="{{ url_for('terms_and_conditions') }}">Terms & Conditions</a></li>
+                    </ul>
+                </div>
                 <div class="footer-col">
                     <h5>Account & Security</h5>
                     <ul>
@@ -820,7 +826,7 @@
             </div>
 
             <div class="footer-bottom">
-                <p>&copy; 2026 iSellora Technologies Inc. All rights reserved.</p>
+                <p>&copy; 2026 iSellora. All rights reserved.</p>
                 <p>Designed with integrity for pre-owned smartphone buyers & sellers.</p>
             </div>
         </div>

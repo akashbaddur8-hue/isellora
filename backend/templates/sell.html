@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Sell Your Smartphone | iSellora{% endblock %}
 
@@ -467,7 +467,7 @@
                 </h3>
 
                 <div class="form-group">
-                    <label class="form-label" for="price">Selling Price in Rupees (₹) *</label>
+                    <label class="form-label" for="price">Selling Price in Rupees (&#8377;) *</label>
                     <input type="number" id="price" name="price" class="form-input" placeholder="e.g. 45000" required min="500" max="500000">
                     <small style="color: var(--text-muted); font-size: 12px;">This is the exact amount the buyer will pay on delivery.</small>
                 </div>
@@ -497,7 +497,7 @@
             <!-- 4. CHOOSE LISTING TYPE -->
             <div class="form-section">
                 <h3 style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-                    <span style="color: #f59e0b; font-size: 18px;">⭐</span>
+                    <span style="color: #f59e0b; font-size: 18px;">â­</span>
                     4. Choose Listing Type *
                 </h3>
                 <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
@@ -510,7 +510,7 @@
                         <div class="type-card-top">
                             <div>
                                 <div class="type-name">Free Listing</div>
-                                <div class="type-price">₹0</div>
+                                <div class="type-price">&#8377;0</div>
                             </div>
                             <div class="custom-radio">
                                 <input type="radio" id="listing_type_free" name="listing_type" value="free" checked onchange="selectListingType('free')">
@@ -523,8 +523,7 @@
                         </div>
                     </label>
 
-                    <!-- CARD B: PRIORITY LISTING (₹49) -->
-                    {% if razorpay_configured %}
+                    <!-- CARD B: PRIORITY LISTING (&#8377;49) -->
                     <label class="listing-type-card" id="card-priority" for="listing_type_priority" onclick="selectListingType('priority')">
                         <div class="type-card-top">
                             <div>
@@ -537,7 +536,7 @@
                                         Priority
                                     </span>
                                 </div>
-                                <div class="type-price price-priority">₹49 <small style="font-size: 12px; font-weight: 600; color: #7c3aed;">one-time</small></div>
+                                <div class="type-price price-priority">&#8377;49 <small style="font-size: 12px; font-weight: 600; color: #7c3aed;">one-time</small></div>
                             </div>
                             <div class="custom-radio">
                                 <input type="radio" id="listing_type_priority" name="listing_type" value="priority" onchange="selectListingType('priority')">
@@ -546,30 +545,9 @@
                         </div>
                         <p class="type-description">Give your phone greater visibility with priority placement after approval.</p>
                         <div class="type-footer">
-                            <span class="type-pill pill-priority">Rank #1 • Sell Faster</span>
+                            <span class="type-pill pill-priority">Rank #1 &bull; Sell Faster</span>
                         </div>
                     </label>
-                    {% else %}
-                    <div class="listing-type-card disabled" id="card-priority">
-                        <div class="type-card-top">
-                            <div>
-                                <div class="type-title-row">
-                                    <span class="type-name" style="color: #64748b;">Priority Listing</span>
-                                    <span class="badge-unavailable-pill">Temporarily Unavailable</span>
-                                </div>
-                                <div class="type-price" style="color: #94a3b8;">₹49</div>
-                            </div>
-                            <div class="custom-radio">
-                                <input type="radio" id="listing_type_priority" name="listing_type" value="priority" disabled>
-                                <span class="radio-circle disabled"></span>
-                            </div>
-                        </div>
-                        <p class="type-description" style="color: #94a3b8;">Give your phone greater visibility with priority placement after approval.</p>
-                        <div class="type-footer">
-                            <span class="type-pill" style="background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;">Gateway Setup Required</span>
-                        </div>
-                    </div>
-                    {% endif %}
                 </div>
             </div>
 
@@ -599,7 +577,7 @@
                 if (radioPriority) radioPriority.checked = true;
                 cardPriority.classList.add('selected');
                 if (cardFree) cardFree.classList.remove('selected');
-                if (submitBtn) submitBtn.textContent = 'Submit Listing & Proceed to Priority Boost (₹49)';
+                if (submitBtn) submitBtn.textContent = 'Submit Listing & Proceed to Priority Boost (&#8377;49)';
             }
         }
     }

@@ -1,4 +1,4 @@
-# Virtual environments
+﻿# Virtual environments
 venv/
 venu/
 env/
@@ -40,7 +40,7 @@ local_backups_*
 # Uploaded private media
 backend/static/uploads/*
 !backend/static/uploads/.gitkeep
-# Note: Do NOT ignore backend/static/ — it contains tracked logo/favicon assets
+# Note: Do NOT ignore backend/static/ â€” it contains tracked logo/favicon assets
 listings.json
 
 
@@ -58,4 +58,8 @@ Thumbs.db
 
 *.before-local-upload
 
-*.before-local-upload
+
+# Local diagnostic artifacts
+*.before-*
+cloudinary_check_image*
+diagnose_isellora.py

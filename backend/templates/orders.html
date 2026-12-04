@@ -192,7 +192,13 @@
                                             Verification status: <strong>{{ upi_payment.status|capitalize }}</strong>
                                         </p>
                                         {% if upi_payment.status == 'failed' %}
-                                            <p style="font-size: 12px; color: #b91c1c;">{{ upi_payment.review_note or upi_payment.error_description or 'Reference was not verified.' }}</p>
+                                            <p style="font-size: 12px; color: #b91c1c;">Rejection reason: {{ upi_payment.review_note or upi_payment.error_description or 'Reference was not verified.' }}</p>
+                                            <p style="font-size: 12px; margin: 8px 0;">You can submit a new UPI transaction reference after making the payment again.</p>
+                                            <form action="{{ url_for('submit_upi_reference', order_id=order.id) }}" method="POST" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="text" name="upi_reference" minlength="8" maxlength="100" pattern="[A-Za-z0-9]+" placeholder="Enter new UPI UTR / reference" required style="flex: 1; min-width: 190px; padding: 10px; border: 1px solid #c4b5fd; border-radius: 8px;">
+                                                <button type="submit" class="btn-tracking">Resubmit UTR</button>
+                                            </form>
                                         {% elif upi_payment.status == 'pending' %}
                                             <p style="font-size: 12px; color: #6b21a8;">Waiting for admin verification. A submitted UTR is not proof of payment.</p>
                                         {% endif %}

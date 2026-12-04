@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}{{ phone.brand }} {{ phone.model }} ({{ phone.storage }}) | iSellora{% endblock %}
 
@@ -35,6 +35,71 @@
         max-height: 100%;
         object-fit: contain;
     }
+
+/* Product Image Zoom */
+.main-image-viewport {
+    cursor: zoom-in;
+}
+
+.image-zoom-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: rgba(10, 8, 25, 0.96);
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+}
+
+.image-zoom-modal.active {
+    display: flex;
+}
+
+.zoom-image {
+    max-width: 90vw;
+    max-height: 85vh;
+    object-fit: contain;
+    transform: scale(1);
+    transition: transform 0.15s ease;
+    cursor: grab;
+    touch-action: none;
+}
+
+.zoom-close,
+.zoom-control {
+    position: absolute;
+    border: 0;
+    color: white;
+    background: rgba(255,255,255,0.18);
+    cursor: pointer;
+    border-radius: 8px;
+    font-size: 22px;
+    padding: 10px 16px;
+}
+
+.zoom-close {
+    top: 20px;
+    right: 20px;
+}
+
+.zoom-controls {
+    position: absolute;
+    bottom: 24px;
+    display: flex;
+    gap: 12px;
+}
+
+@media (max-width: 600px) {
+    .image-zoom-modal {
+        padding: 50px 10px;
+    }
+
+    .zoom-image {
+        max-width: 96vw;
+        max-height: 80vh;
+    }
+}
 
     .thumbnail-strip {
         display: flex;
@@ -262,6 +327,7 @@
             height: 320px;
         }
     }
+
 </style>
 {% endblock %}
 
@@ -269,22 +335,27 @@
 <div class="container">
 
     <div class="detail-grid">
-        <!-- IMAGE GALLERY -->
+                      <!-- IMAGE GALLERY -->
         <div class="gallery-container">
             <div class="main-image-viewport">
-                <img id="mainViewportImage" src="{{ phone.primary_image }}" alt="{{ phone.brand }} {{ phone.model }}">
+                <img id="mainViewportImage"
+                     src="{{ phone.primary_image }}"
+                     alt="{{ phone.brand }} {{ phone.model }}"
+                     onclick="openImageZoom()"
+                     style="cursor: zoom-in;">
             </div>
 
             {% if phone.all_image_paths|length > 1 %}
                 <div class="thumbnail-strip">
                     {% for img_path in phone.all_image_paths %}
-                        <button type="button" class="thumb-btn {% if loop.first %}active{% endif %}" onclick="changeMainImage('{{ img_path }}', this)">
+                        <button type="button"
+                                class="thumb-btn {% if loop.first %}active{% endif %}"
+                                onclick="changeMainImage('{{ img_path }}', this)">
                             <img src="{{ img_path }}" alt="Thumbnail">
                         </button>
                     {% endfor %}
                 </div>
             {% endif %}
-
             <!-- SELLER TRUST SNAPSHOT -->
             <div class="disclosure-card" style="margin-top: 10px;">
                 <h4 style="display: flex; align-items: center; gap: 8px;">
@@ -305,10 +376,10 @@
                             {% else %}
                                 <strong>{{ phone.seller_name or 'Marketplace Seller' }}</strong>
                             {% endif %}
-                            
+
                             {% if phone.seller and phone.seller.display_location %}
                                 <small style="display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px;">
-                                    📍 {{ phone.seller.display_location }}
+                                    ðŸ“ {{ phone.seller.display_location }}
                                 </small>
                             {% endif %}
                         </div>
@@ -338,13 +409,21 @@
                 </div>
             </div>
         </div>
+                <!-- PRODUCT IMAGE ZOOM MODAL -->
+        <div id="imageZoomModal" class="image-zoom-modal" aria-hidden="true">
+            <button type="button" class="zoom-close"
+                    onclick="closeImageZoom()" aria-label="Close zoom">
+                &times;
+            </button>
+            <img id="zoomModalImage" class="zoom-image" src="" alt="Product photo zoom">
+        </div>
 
         <!-- DETAILS COLUMN -->
         <div>
             <div class="detail-header">
                 <span class="brand-tag">{{ phone.brand }}</span>
                 <h1 class="product-headline">{{ phone.brand }} {{ phone.model }} ({{ phone.storage }})</h1>
-                
+
                 <div class="status-badges-row">
                     <span class="badge-pill badge-condition">{{ phone.condition }}</span>
                     {% if phone.is_priority %}
@@ -387,7 +466,7 @@
             <!-- PRICE BOX -->
             <div class="price-box">
                 <div class="price-amount">{{ phone.formatted_price }}</div>
-                <div class="price-note">Flat price · Pay on delivery / inspection</div>
+                <div class="price-note">Flat price Â· Pay on delivery / inspection</div>
             </div>
 
             {% if current_user and current_user.id == phone.seller_id and not phone.is_priority and phone.inventory_status == 'available' %}
@@ -400,11 +479,11 @@
                         </span>
                         <div>
                             <strong style="color: #92400e; font-size: 14px; display: block;">Sell this phone faster!</strong>
-                            <span style="color: #78350f; font-size: 12px;">Feature this listing at the #1 position of search results for ₹49.</span>
+                            <span style="color: #78350f; font-size: 12px;">Feature this listing at the #1 position of search results for â‚¹49.</span>
                         </div>
                     </div>
                     <a href="{{ url_for('seller_boost_listing', listing_id=phone.id) }}" class="btn btn-sm" style="background: #b45309; color: white; font-weight: 800; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-size: 13px;">
-                        ⚡ Boost Now (₹49)
+                        âš¡ Boost Now (â‚¹49)
                     </a>
                 </div>
             {% endif %}
@@ -545,9 +624,114 @@
 {% block extra_js %}
 <script>
     function changeMainImage(url, btn) {
-        document.getElementById('mainViewportImage').src = url;
-        document.querySelectorAll('.thumb-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        const mainImage = document.getElementById('mainViewportImage');
+        mainImage.src = url;
+
+        document.querySelectorAll('.thumb-btn').forEach(b => {
+            b.classList.remove('active');
+        });
+
+        if (btn) {
+            btn.classList.add('active');
+        }
     }
-</script>
+
+    let zoomScale = 1;
+    let zoomX = 0;
+    let zoomY = 0;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let isDragging = false;
+
+    function applyZoom() {
+        const img = document.getElementById('zoomModalImage');
+        img.style.transform = `translate(${zoomX}px, ${zoomY}px) scale(${zoomScale})`;
+    }
+
+    function setZoom(scale) {
+        zoomScale = Math.min(5, Math.max(1, scale));
+        if (zoomScale === 1) {
+            zoomX = 0;
+            zoomY = 0;
+        }
+        applyZoom();
+    }
+
+    function openImageZoom() {
+        const mainImage = document.getElementById('mainViewportImage');
+        const modal = document.getElementById('imageZoomModal');
+        const zoomImage = document.getElementById('zoomModalImage');
+
+        zoomScale = 1;
+        zoomX = 0;
+        zoomY = 0;
+        zoomImage.src = mainImage.src;
+        applyZoom();
+
+        modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeImageZoom() {
+        const modal = document.getElementById('imageZoomModal');
+        if (!modal) return;
+
+        modal.classList.remove('active');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        setZoom(1);
+    }
+
+    document.addEventListener('keydown', function(event) {
+        const modal = document.getElementById('imageZoomModal');
+        if (!modal || !modal.classList.contains('active')) return;
+
+        if (event.key === 'Escape') closeImageZoom();
+        if (event.key === '+' || event.key === '=') setZoom(zoomScale + 0.5);
+        if (event.key === '-') setZoom(zoomScale - 0.5);
+        if (event.key === '0') setZoom(1);
+    });
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const modal = document.getElementById('imageZoomModal');
+        const img = document.getElementById('zoomModalImage');
+        if (!modal || !img) return;
+
+        modal.addEventListener('click', function(event) {
+            if (event.target === modal) closeImageZoom();
+        });
+
+        img.addEventListener('wheel', function(event) {
+            event.preventDefault();
+            setZoom(zoomScale + (event.deltaY < 0 ? 0.25 : -0.25));
+        }, { passive: false });
+
+        img.addEventListener('dblclick', function(event) {
+            event.preventDefault();
+            setZoom(zoomScale > 1 ? 1 : 2);
+        });
+
+        img.addEventListener('pointerdown', function(event) {
+            if (zoomScale <= 1) return;
+            isDragging = true;
+            dragStartX = event.clientX - zoomX;
+            dragStartY = event.clientY - zoomY;
+            img.setPointerCapture(event.pointerId);
+        });
+
+        img.addEventListener('pointermove', function(event) {
+            if (!isDragging) return;
+            zoomX = event.clientX - dragStartX;
+            zoomY = event.clientY - dragStartY;
+            applyZoom();
+        });
+
+        function stopDragging() {
+            isDragging = false;
+        }
+
+        img.addEventListener('pointerup', stopDragging);
+        img.addEventListener('pointercancel', stopDragging);
+    });</script>
 {% endblock %}

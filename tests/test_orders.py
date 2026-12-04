@@ -1,4 +1,4 @@
-"""
+﻿"""
 Order workflow, server-side price calculation, inventory concurrency, and status state machine tests.
 """
 from backend.models import Order, Listing, OrderStatusHistory
@@ -26,6 +26,7 @@ def test_server_side_price_calculation(app, buyer_user, seller_user, approved_li
         # Must be exactly listing price (50,000) + 150 shipping = 50,150
         assert order.price_rupees == 50000
         assert order.delivery_charge_rupees == 150
+        assert order.total_paise == 5015000
         assert order.total_rupees == 50150
         assert order.status == "Pending"
         assert order.payment_status == "Not collected"

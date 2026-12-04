@@ -1,4 +1,4 @@
-"""
+﻿"""
 SQLAlchemy models for the iSellora Marketplace.
 Defines relational schemas for Users, Listings, Images, Orders, History, Notifications, Support, Disputes, and Audits.
 """
@@ -104,11 +104,11 @@ class Listing(db.Model):
 
     id = db.Column(db.String(36), primary_key=True, default=generate_uuid)
     seller_id = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    
+
     brand = db.Column(db.String(100), nullable=False, index=True)
     model = db.Column(db.String(150), nullable=False, index=True)
     price_paise = db.Column(db.BigInteger, nullable=False)  # Price in paise (INR * 100)
-    
+
     storage = db.Column(db.String(50), nullable=False, index=True)
     ram = db.Column(db.String(50), nullable=True)
     color = db.Column(db.String(50), nullable=True)
@@ -220,7 +220,7 @@ class Order(db.Model):
 
     id = db.Column(db.String(36), primary_key=True, default=generate_uuid)
     checkout_token = db.Column(db.String(64), unique=True, nullable=False, index=True)
-    
+
     buyer_id = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     seller_id = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     listing_id = db.Column(db.String(36), db.ForeignKey("listings.id", ondelete="SET NULL"), nullable=True, index=True)
@@ -229,7 +229,7 @@ class Order(db.Model):
     brand = db.Column(db.String(100), nullable=False)
     model = db.Column(db.String(150), nullable=False)
     storage = db.Column(db.String(50), nullable=True)
-    
+
     # Financial snapshots stored as paise
     price_paise = db.Column(db.BigInteger, nullable=False)
     delivery_charge_paise = db.Column(db.BigInteger, default=0, nullable=False)
@@ -243,19 +243,17 @@ class Order(db.Model):
     pincode = db.Column(db.String(10), nullable=True)
     courier_name = db.Column(db.String(100), nullable=True)
     tracking_number = db.Column(db.String(100), nullable=True)
-    
+
     seller_name = db.Column(db.String(100), nullable=True)
     seller_phone = db.Column(db.String(20), nullable=True)
 
     # Status machine
     status = db.Column(db.String(20), default="Pending", nullable=False, index=True)  # 'Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'
-    
-    # Payment architecture (Razorpay online checkout & Cash on Delivery)
-    payment_method = db.Column(db.String(50), default="cod", nullable=False)  # 'razorpay', 'cod'
+
+    # Payment architecture (Manual UPI & Cash on Delivery)
+    payment_method = db.Column(db.String(50), default="cod", nullable=False)  # 'upi', 'cod'
     payment_status = db.Column(db.String(50), default="Not collected", nullable=False, index=True)  # 'created', 'pending', 'authorized', 'paid', 'failed', 'refunded', 'Not collected', 'Collected upon delivery'
-    razorpay_order_id = db.Column(db.String(100), nullable=True, index=True)
-    razorpay_payment_id = db.Column(db.String(100), nullable=True, index=True)
-    
+
     # Cancellation audit
     cancellation_reason = db.Column(db.Text, nullable=True)
     cancelled_by = db.Column(db.String(50), nullable=True)  # 'buyer', 'seller', 'admin', 'system'
@@ -363,13 +361,13 @@ class SupportTicket(db.Model):
     ticket_number = db.Column(db.String(20), unique=True, nullable=False, index=True)
     user_id = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     order_id = db.Column(db.String(36), nullable=True)
-    
+
     subject = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(20), default="Open", nullable=False, index=True)  # 'Open', 'In Progress', 'Resolved', 'Closed'
     priority = db.Column(db.String(20), default="Medium", nullable=False)  # 'Low', 'Medium', 'High'
     resolution_notes = db.Column(db.Text, nullable=True)
-    
+
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
@@ -383,12 +381,12 @@ class ReportDispute(db.Model):
     reporter_id = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     listing_id = db.Column(db.String(36), db.ForeignKey("listings.id", ondelete="SET NULL"), nullable=True, index=True)
     order_id = db.Column(db.String(36), db.ForeignKey("orders.id", ondelete="SET NULL"), nullable=True, index=True)
-    
+
     report_type = db.Column(db.String(100), nullable=False)
     reason = db.Column(db.Text, nullable=False)
     status = db.Column(db.String(20), default="Pending", nullable=False, index=True)  # 'Pending', 'Reviewed', 'Dismissed', 'Action Taken'
     admin_notes = db.Column(db.Text, nullable=True)
-    
+
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
@@ -439,10 +437,8 @@ class ListingSubscription(db.Model):
     plan_name = db.Column(db.String(100), default="Priority Placement (Sell First)", nullable=False)
     amount_paise = db.Column(db.Integer, default=4900, nullable=False)  # ₹49 = 4900 paise
     status = db.Column(db.String(30), default="active", nullable=False)  # 'active', 'expired', 'cancelled'
-    payment_method = db.Column(db.String(50), default="razorpay", nullable=False)
+    payment_method = db.Column(db.String(50), default="upi_manual", nullable=False)
     payment_status = db.Column(db.String(30), default="pending", nullable=False)  # 'pending', 'paid', 'failed'
-    razorpay_order_id = db.Column(db.String(100), nullable=True, index=True)
-    razorpay_payment_id = db.Column(db.String(100), nullable=True, index=True)
     created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
     expires_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
@@ -462,8 +458,6 @@ class ListingSubscription(db.Model):
             "amount_rupees": self.amount_rupees,
             "status": self.status,
             "payment_status": self.payment_status,
-            "razorpay_order_id": self.razorpay_order_id or "",
-            "razorpay_payment_id": self.razorpay_payment_id or "",
             "created_at": self.created_at.isoformat() if self.created_at else "",
             "expires_at": self.expires_at.isoformat() if self.expires_at else ""
         }
@@ -478,11 +472,8 @@ class Payment(db.Model):
     user_id = db.Column(db.String(36), db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
     purpose = db.Column(db.String(50), default="order", nullable=False, index=True)  # 'order', 'priority_boost'
-    provider = db.Column(db.String(50), default="razorpay", nullable=False)  # 'razorpay', 'cod'
+    provider = db.Column(db.String(50), default="upi_manual", nullable=False)  # 'upi_manual', 'cod'
 
-    razorpay_order_id = db.Column(db.String(100), unique=True, nullable=True, index=True)
-    razorpay_payment_id = db.Column(db.String(100), unique=True, nullable=True, index=True)
-    razorpay_signature = db.Column(db.String(255), nullable=True)
 
     # Manual UPI payment reference and admin review
     upi_reference = db.Column(db.String(100), nullable=True, unique=True, index=True)
@@ -526,8 +517,6 @@ class Payment(db.Model):
             "user_id": self.user_id,
             "purpose": self.purpose,
             "provider": self.provider,
-            "razorpay_order_id": self.razorpay_order_id,
-            "razorpay_payment_id": self.razorpay_payment_id,
             "amount_rupees": self.amount_rupees,
             "currency": self.currency,
             "status": self.status,

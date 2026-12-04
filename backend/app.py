@@ -1,4 +1,4 @@
-﻿"""
+"""
 iSellora Marketplace Application
 Full-featured, secure, and relational-backed marketplace for second-hand smartphones.
 """
@@ -16,7 +16,7 @@ os.makedirs(INSTANCE_DIR, exist_ok=True)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.parse import quote_plus
 from flask import (
     Flask, render_template, request, redirect, Response,
@@ -55,12 +55,7 @@ from backend.services.order_service import (
 from backend.services.inventory_service import (
     release_listing_reservation
 )
-from backend.services.payment_service import (
-    create_order_razorpay_payment, create_boost_razorpay_payment,
-    verify_checkout_signature, verify_webhook_signature,
-    process_order_checkout_callback, process_boost_checkout_callback,
-    record_payment_failure, process_webhook, initiate_payment_refund
-)
+
 
 csrf = CSRFProtect()
 
@@ -131,7 +126,10 @@ def create_app(config_name=None):
     cloud_api_secret = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
 
     app.config["CLOUDINARY_CONFIGURED"] = bool(
-        cloud_name and cloud_api_key and cloud_api_secret
+        not app.config.get("TESTING")
+        and cloud_name
+        and cloud_api_key
+        and cloud_api_secret
     )
 
     if app.config["CLOUDINARY_CONFIGURED"]:
@@ -145,24 +143,7 @@ def create_app(config_name=None):
     else:
         app.logger.warning("Cloudinary credentials are missing.")
 
-    # Razorpay Test Mode credential startup validation (never printing secret values)
     if not app.config.get("TESTING"):
-        status = config_class.validate_razorpay()
-        if not status["configured"]:
-            app.logger.warning(
-                "Razorpay Test Mode credentials incomplete in backend/.env (Missing/Placeholder: %s). "
-                "Online card/UPI checkout will be paused until valid test credentials are provided. "
-                "Cash on Delivery (COD) remains active.",
-                ", ".join(status["missing"])
-            )
-        else:
-            app.logger.info("Razorpay Test Mode active. Gateway Key ID: %s", status["masked_key_id"])
-            if not status["has_webhook_secret"]:
-                app.logger.warning(
-                    "RAZORPAY_WEBHOOK_SECRET is not configured in backend/.env. "
-                    "Inbound webhook signatures will be rejected until a webhook secret is set."
-                )
-
         mail_status = config_class.validate_email_config()
         if not mail_status["configured"]:
             app.logger.info(
@@ -187,13 +168,17 @@ def create_app(config_name=None):
             from sqlalchemy import inspect, text
             inspector = inspect(db.engine)
             existing_tables = inspector.get_table_names()
+            is_postgresql = db.engine.dialect.name == "postgresql"
+            boolean_default = "FALSE" if is_postgresql else "0"
+            datetime_type = "TIMESTAMP WITH TIME ZONE" if is_postgresql else "DATETIME"
+
             with db.engine.connect() as conn:
                 if "listings" in existing_tables:
                     listing_cols = [c["name"] for c in inspector.get_columns("listings")]
                     if "is_featured" not in listing_cols:
-                        conn.execute(text("ALTER TABLE listings ADD COLUMN is_featured BOOLEAN DEFAULT 0"))
+                        conn.execute(text(f"ALTER TABLE listings ADD COLUMN is_featured BOOLEAN DEFAULT {boolean_default}"))
                     if "featured_at" not in listing_cols:
-                        conn.execute(text("ALTER TABLE listings ADD COLUMN featured_at DATETIME"))
+                        conn.execute(text(f"ALTER TABLE listings ADD COLUMN featured_at {datetime_type}"))
                 if "payments" in existing_tables:
                     payment_cols = [c["name"] for c in inspector.get_columns("payments")]
                     if "upi_reference" not in payment_cols:
@@ -225,7 +210,7 @@ def create_app(config_name=None):
                     if "bio" not in user_cols:
                         conn.execute(text("ALTER TABLE users ADD COLUMN bio TEXT"))
                     if "is_verified" not in user_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT 0"))
+                        conn.execute(text(f"ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT {boolean_default}"))
                 conn.commit()
             db.create_all()
         except Exception as e:
@@ -251,21 +236,11 @@ def create_app(config_name=None):
                 session.clear()
                 current_user = None
 
-        rzp_key_id = current_app.config.get("RAZORPAY_KEY_ID", "")
-        rzp_configured = bool(
-            rzp_key_id and
-            rzp_key_id != "rzp_test_placeholder_key_id" and
-            current_app.config.get("RAZORPAY_KEY_SECRET") and
-            current_app.config.get("RAZORPAY_KEY_SECRET") != "placeholder_razorpay_secret_key"
-        )
-
         return {
             "current_user": current_user,
             "notifications": notifications,
             "unread_notification_count": unread_count,
             "now": utc_now(),
-            "razorpay_key_id": rzp_key_id,
-            "razorpay_configured": rzp_configured
         }
 
     @app.after_request
@@ -391,6 +366,46 @@ def create_app(config_name=None):
             brand_counts=brand_counts
         )
 
+    # =========================================================================
+    # PRODUCT DETAIL
+    # =========================================================================
+
+    @app.route("/products/<listing_id>")
+    def listing_detail(listing_id):
+        listing = db.session.get(Listing, listing_id)
+        if not listing:
+            abort(404)
+
+        user = get_current_user()
+
+        is_owner = bool(user and listing.seller_id == user.id)
+        admin_viewer = is_admin()
+
+        if listing.approval_status != "approved" and not (is_owner or admin_viewer):
+            abort(404)
+
+        return render_template(
+            "product_detail.html",
+            phone=listing,
+            is_owner=is_owner
+        )
+
+    # =========================================================================
+    # LEGAL & POLICY PAGES
+    # =========================================================================
+
+    @app.route("/privacy-policy")
+    def privacy_policy():
+        return render_template("privacy_policy.html")
+
+    @app.route("/terms-and-conditions")
+    def terms_and_conditions():
+        return render_template("terms_and_conditions.html")
+
+    # =========================================================================
+    # BRAND & PRODUCT ROUTES
+    # =========================================================================
+
     @app.route("/brands")
     @app.route("/shop-by-brand")
     def shop_by_brand():
@@ -416,7 +431,7 @@ def create_app(config_name=None):
         storage = request.args.get("storage", "").strip()
         ram = request.args.get("ram", "").strip()
         sort_by = request.args.get("sort", "latest").strip()
-        
+
         import math
 
         try:
@@ -429,7 +444,14 @@ def create_app(config_name=None):
             if not val:
                 return None
             try:
-                p = float(str(val).replace(",", "").replace("â‚¹", "").strip())
+                raw = str(val).strip()
+                if raw.startswith("\u20b9"):
+                    raw = raw[1:].strip()
+                import re
+                valid_price = r"(?:\d+|\d{1,2}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.\d+)?"
+                if not re.fullmatch(valid_price, raw):
+                    return None
+                p = float(raw.replace(",", ""))
                 if not math.isfinite(p) or math.isnan(p) or p < 0 or p > 100000000:
                     return None
                 return p
@@ -468,26 +490,6 @@ def create_app(config_name=None):
             min_price=min_price,
             max_price=max_price,
             sort=sort_by
-        )
-
-    @app.route("/products/<listing_id>")
-    def listing_detail(listing_id):
-        listing = db.session.get(Listing, listing_id)
-        if not listing:
-            abort(404)
-
-        user = get_current_user()
-        # Allow viewing if approved, or if viewer is the seller owner, or if viewer is admin
-        is_owner = bool(user and listing.seller_id == user.id)
-        admin_viewer = is_admin()
-
-        if listing.approval_status != "approved" and not (is_owner or admin_viewer):
-            abort(404)
-
-        return render_template(
-            "product_detail.html",
-            phone=listing,
-            is_owner=is_owner
         )
 
     # =========================================================================
@@ -539,9 +541,6 @@ def create_app(config_name=None):
         )
         return Response(content, mimetype="text/plain")
 
-    # =========================================================================
-    # CHECKOUT & PAYMENT ROUTES (Razorpay Online Checkout & COD)
-    # =========================================================================
     @app.route("/buy/<listing_id>", methods=["GET", "POST"])
     def buy_now(listing_id):
         user = get_current_user()
@@ -556,8 +555,6 @@ def create_app(config_name=None):
         if listing.seller_id == user.id:
             return render_template("base.html", error_message="You cannot purchase your own listing."), 403
 
-        razorpay_key_id = current_app.config.get("RAZORPAY_KEY_ID", "")
-
         if request.method == "GET":
             token = str(uuid.uuid4())
             session["checkout_token"] = token
@@ -566,7 +563,6 @@ def create_app(config_name=None):
                 "checkout.html",
                 phone=listing,
                 checkout_token=token,
-                razorpay_key_id=razorpay_key_id
             )
 
         # POST submission
@@ -583,27 +579,27 @@ def create_app(config_name=None):
 
         if not (2 <= len(buyer_name) <= 100):
             flash("Please enter a valid full name (2-100 characters).", "error")
-            return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 400
+            return render_template("checkout.html", phone=listing, checkout_token=checkout_token), 400
 
         if not validate_phone(buyer_phone):
             flash("Please enter a valid 10-digit phone number.", "error")
-            return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 400
+            return render_template("checkout.html", phone=listing, checkout_token=checkout_token), 400
 
         if delivery_method not in ("pickup", "shipping"):
             flash("Invalid delivery method selected.", "error")
-            return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 400
+            return render_template("checkout.html", phone=listing, checkout_token=checkout_token), 400
 
-        if payment_method not in ("cod", "razorpay", "upi"):
+        if payment_method not in ("cod", "upi"):
             flash("Invalid payment method selected.", "error")
-            return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 400
+            return render_template("checkout.html", phone=listing, checkout_token=checkout_token), 400
 
         if delivery_method == "shipping":
             if len(shipping_address) < 10:
                 flash("Please enter a complete delivery address.", "error")
-                return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 400
+                return render_template("checkout.html", phone=listing, checkout_token=checkout_token), 400
             if not pincode.isdigit() or len(pincode) != 6:
                 flash("Please enter a valid 6-digit PIN code.", "error")
-                return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 400
+                return render_template("checkout.html", phone=listing, checkout_token=checkout_token), 400
         else:
             shipping_address = "Local Pickup arranged directly with seller"
             pincode = None
@@ -625,7 +621,7 @@ def create_app(config_name=None):
             if request.is_json:
                 return jsonify({"success": False, "error": error}), 409
             flash(error, "error")
-            return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 409
+            return render_template("checkout.html", phone=listing, checkout_token=checkout_token), 409
 
         # Handle Cash on Delivery (COD)
         if payment_method == "cod":
@@ -673,108 +669,8 @@ def create_app(config_name=None):
                 })
             return redirect(url_for("order_confirmation", order_id=order.id))
 
-        # Handle Online Payment (Razorpay Checkout)
-        rzp_data, rzp_err = create_order_razorpay_payment(order, user)
-        if rzp_err:
-            if request.is_json:
-                return jsonify({"success": False, "error": rzp_err}), 400
-            flash(rzp_err, "error")
-            return render_template("checkout.html", phone=listing, checkout_token=checkout_token, razorpay_key_id=razorpay_key_id), 400
-
-        session.pop("checkout_token", None)
-        session.pop("checkout_listing_id", None)
-
-        if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            return jsonify({
-                "success": True,
-                "payment_method": "razorpay",
-                "order_id": order.id,
-                "razorpay": rzp_data
-            })
-
-        return render_template(
-            "checkout_razorpay.html",
-            order=order,
-            phone=listing,
-            razorpay=rzp_data
-        )
-
-    @app.route("/payment/verify", methods=["POST"])
-    def payment_verify():
-        user = get_current_user()
-        if not user:
-            if request.is_json:
-                return jsonify({"success": False, "error": "Authentication required."}), 401
-            return redirect(url_for("login"))
-
-        data = request.get_json(silent=True) or request.form
-        razorpay_order_id = (data.get("razorpay_order_id") or "").strip()
-        razorpay_payment_id = (data.get("razorpay_payment_id") or "").strip()
-        razorpay_signature = (data.get("razorpay_signature") or "").strip()
-
-        if not razorpay_order_id or not razorpay_payment_id or not razorpay_signature:
-            if request.is_json:
-                return jsonify({"success": False, "error": "Missing payment signature verification parameters."}), 400
-            flash("Payment verification failed: missing verification tokens.", "error")
-            return redirect(url_for("orders"))
-
-        success, msg, order = process_order_checkout_callback(
-            razorpay_order_id=razorpay_order_id,
-            razorpay_payment_id=razorpay_payment_id,
-            razorpay_signature=razorpay_signature,
-            current_user_id=user.id
-        )
-
-        if not success or not order:
-            if request.is_json:
-                return jsonify({"success": False, "error": msg}), 400
-            flash(f"Payment verification failed: {msg}", "error")
-            return redirect(url_for("orders"))
-
-        flash(f"Payment of {order.formatted_total} verified successfully! Your smartphone order is confirmed.", "success")
-        if request.is_json:
-            return jsonify({
-                "success": True,
-                "message": msg,
-                "redirect_url": url_for("order_confirmation", order_id=order.id)
-            })
+        flash("Your order has been reserved successfully.", "success")
         return redirect(url_for("order_confirmation", order_id=order.id))
-
-    @app.route("/payment/failed", methods=["POST"])
-    def payment_failed():
-        user = get_current_user()
-        if not user:
-            return jsonify({"success": False, "error": "Authentication required."}), 401
-
-        data = request.get_json(silent=True) or request.form
-        razorpay_order_id = (data.get("razorpay_order_id") or "").strip()
-        error_code = (data.get("error_code") or "PAYMENT_CANCELLED").strip()
-        error_description = (data.get("error_description") or "Payment checkout was cancelled or dismissed.").strip()
-
-        record_payment_failure(
-            razorpay_order_id=razorpay_order_id,
-            error_code=error_code,
-            error_description=error_description,
-            user_id=user.id
-        )
-
-        return jsonify({"success": True, "message": "Failure state recorded."})
-
-    @app.route("/payment/webhook", methods=["POST"])
-    @csrf.exempt
-    def payment_webhook():
-        raw_body = request.get_data()
-        signature = request.headers.get("X-Razorpay-Signature", "").strip()
-
-        if not signature:
-            return jsonify({"error": "Missing X-Razorpay-Signature header."}), 400
-
-        success, msg, status_code = process_webhook(raw_body, signature)
-        return jsonify({
-            "success": success,
-            "status": "success" if success else "failed",
-            "message": msg
-        }), status_code
 
     @app.route("/order-success/<order_id>")
     def order_confirmation(order_id):
@@ -787,7 +683,6 @@ def create_app(config_name=None):
             abort(404)
 
         return render_template("order_success.html", order=order)
-
     @app.route("/orders")
     def orders():
         user = get_current_user()
@@ -867,9 +762,23 @@ def create_app(config_name=None):
             flash("This payment has already been verified.", "info")
             return redirect(url_for("orders"))
 
-        if payment.upi_reference:
+        # Preserve rejected attempts and create a fresh payment for retry.
+        if payment.status == "failed":
+            payment = Payment(
+                id=str(uuid.uuid4()),
+                order_id=order.id,
+                user_id=user.id,
+                purpose="order",
+                provider="upi_manual",
+                amount_paise=order.total_paise,
+                currency="INR",
+                status="pending"
+            )
+            db.session.add(payment)
+
+        elif payment.upi_reference:
             flash(
-                "A UPI reference has already been submitted for this payment.",
+                "A UPI reference has already been submitted. Please wait for admin verification.",
                 "error"
             )
             return redirect(url_for("orders"))
@@ -1085,7 +994,7 @@ def create_app(config_name=None):
         total_earnings = sum(order.price_rupees for order in my_sales if order.status == "Delivered")
         pending_orders = sum(1 for order in my_sales if order.status == "Pending")
         total_listed_value = sum(
-            l.price_rupees for l in my_listings 
+            l.price_rupees for l in my_listings
             if l.inventory_status == "available"
         )
 
@@ -1199,12 +1108,15 @@ def create_app(config_name=None):
             return render_template("sell.html", user=user), 400
 
         try:
-            price_float = float(price_text.replace(",", "").replace("â‚¹", ""))
+            price_raw = price_text.strip()
+            for symbol in ("\u20b9", "\u00e2\u201a\u00b9", "\u00c3\u00a2\u00e2\u20ac\u0161\u00c2\u00b9"):
+                price_raw = price_raw.replace(symbol, "")
+            price_float = float(price_raw.replace(",", "").strip())
             if price_float < 500 or price_float > 500000:
                 raise ValueError
             price_paise = int(round(price_float * 100))
         except ValueError:
-            flash("Please enter a valid price between â‚¹500 and â‚¹5,00,000.", "error")
+            flash("Please enter a valid price between ₹500 and ₹5,00,000.", "error")
             return render_template("sell.html", user=user), 400
 
         battery_val = None
@@ -1311,16 +1223,13 @@ def create_app(config_name=None):
             flash("An unexpected error occurred while saving your listing. Please try again.", "error")
             return render_template("sell.html", user=user), 500
 
-        rzp_configured = bool(app.config.get("RAZORPAY_KEY_ID") and app.config.get("RAZORPAY_KEY_SECRET"))
-        if is_priority_chosen and rzp_configured:
-            flash("Listing submitted for review! Complete your â‚¹49 priority payment now to activate #1 top placement once approved.", "info")
+        if is_priority_chosen:
+            flash("Listing submitted for review! Complete your ₹49 Manual UPI payment. Priority Boost activates after admin verification.", "info")
             return redirect(url_for("seller_boost_listing", listing_id=new_listing.id))
-        elif is_priority_chosen and not rzp_configured:
-            flash("Your listing has been submitted for review! (Note: Paid priority boosts are temporarily unavailable pending gateway setup).", "info")
-            return redirect(url_for("seller_dashboard"))
         else:
             flash("Your listing has been submitted for review! It will be visible once approved by our moderation team.", "success")
             return redirect(url_for("seller_dashboard"))
+
 
     @app.route("/seller/boost/<listing_id>", methods=["GET", "POST"])
     def seller_boost_listing(listing_id):
@@ -1335,89 +1244,179 @@ def create_app(config_name=None):
         if listing.seller_id != user.id and not is_admin():
             abort(403)
 
-        razorpay_key_id = current_app.config.get("RAZORPAY_KEY_ID", "")
-
-        if request.method == "POST":
-            # If standard form POST, initialize Razorpay payment
-            rzp_data, rzp_err = create_boost_razorpay_payment(listing, user)
-            if rzp_err:
-                flash(rzp_err, "error")
-                return redirect(url_for("seller_boost_listing", listing_id=listing.id))
-            return render_template(
-                "boost_subscription.html",
-                listing=listing,
-                subscription=None,
-                paid_boost_enabled=True,
-                razorpay=rzp_data,
-                razorpay_key_id=razorpay_key_id
-            )
-
-        # GET request: render priority boost page with active Razorpay checkout
         subscription = ListingSubscription.query.filter_by(
-            listing_id=listing.id, status="active", payment_status="paid"
+            listing_id=listing.id,
+            seller_id=listing.seller_id,
+            status="active",
+            payment_status="paid"
         ).order_by(ListingSubscription.created_at.desc()).first()
+
+        pending_subscription = ListingSubscription.query.filter_by(
+            listing_id=listing.id,
+            seller_id=listing.seller_id,
+            status="pending",
+            payment_status="pending"
+        ).order_by(ListingSubscription.created_at.desc()).first()
+
+        pending_payment = None
+        if pending_subscription:
+            pending_payment = Payment.query.filter_by(
+                subscription_id=pending_subscription.id,
+                provider="upi_manual",
+                purpose="priority_boost"
+            ).order_by(Payment.created_at.desc()).first()
+
         return render_template(
             "boost_subscription.html",
             listing=listing,
             subscription=subscription,
-            paid_boost_enabled=True,
-            razorpay_key_id=razorpay_key_id
+            pending_subscription=pending_subscription,
+            pending_payment=pending_payment,
+            paid_boost_enabled=True
         )
 
     @app.route("/seller/boost/<listing_id>/create-order", methods=["POST"])
     def seller_boost_create_order(listing_id):
         user = get_current_user()
         if not user:
-            return jsonify({"success": False, "error": "Authentication required."}), 401
+            return redirect(url_for("login", next=request.path))
 
         listing = db.session.get(Listing, listing_id)
         if not listing:
-            return jsonify({"success": False, "error": "Listing not found."}), 404
+            abort(404)
 
         if listing.seller_id != user.id and not is_admin():
-            return jsonify({"success": False, "error": "Unauthorized."}), 403
+            abort(403)
 
-        rzp_data, err = create_boost_razorpay_payment(listing, user)
-        if err:
-            return jsonify({"success": False, "error": err}), 400
+        active_subscription = ListingSubscription.query.filter_by(
+            listing_id=listing.id,
+            seller_id=listing.seller_id,
+            status="active",
+            payment_status="paid"
+        ).first()
 
-        return jsonify({"success": True, "razorpay": rzp_data})
+        if active_subscription:
+            flash("This listing already has an active Priority Boost.", "info")
+            return redirect(url_for("seller_boost_listing", listing_id=listing.id))
 
-    @app.route("/seller/boost/<listing_id>/verify", methods=["POST"])
-    def seller_boost_verify(listing_id):
+        subscription = ListingSubscription.query.filter_by(
+            listing_id=listing.id,
+            seller_id=listing.seller_id,
+            status="pending",
+            payment_status="pending"
+        ).order_by(ListingSubscription.created_at.desc()).first()
+
+        payment = None
+        if subscription:
+            payment = Payment.query.filter_by(
+                subscription_id=subscription.id,
+                user_id=listing.seller_id,
+                provider="upi_manual",
+                purpose="priority_boost"
+            ).order_by(Payment.created_at.desc()).first()
+
+            if payment and payment.upi_reference:
+                flash("Your UPI reference is already submitted. Please wait for admin verification.", "info")
+                return redirect(url_for("seller_boost_listing", listing_id=listing.id))
+
+            if payment and payment.status == "pending":
+                flash("Your ₹49 Boost payment request is already ready. Complete the UPI payment below.", "info")
+                return redirect(url_for("seller_boost_listing", listing_id=listing.id))
+        else:
+            subscription = ListingSubscription(
+                listing_id=listing.id,
+                seller_id=listing.seller_id,
+                plan_name="Priority Placement (Sell First)",
+                amount_paise=4900,
+                status="pending",
+                payment_method="upi_manual",
+                payment_status="pending"
+            )
+            db.session.add(subscription)
+            db.session.flush()
+
+        if not payment or payment.status != "pending":
+            payment = Payment(
+                subscription_id=subscription.id,
+                user_id=listing.seller_id,
+                purpose="priority_boost",
+                provider="upi_manual",
+                amount_paise=4900,
+                currency="INR",
+                status="pending"
+            )
+            db.session.add(payment)
+
+        db.session.commit()
+        flash("₹49 Priority Boost payment request created. Pay using UPI QR and submit your UTR.", "success")
+        return redirect(url_for("seller_boost_listing", listing_id=listing.id))
+    @app.route("/seller/boost/<listing_id>/upi-reference", methods=["POST"])
+    def submit_boost_upi_reference(listing_id):
         user = get_current_user()
         if not user:
-            return jsonify({"success": False, "error": "Authentication required."}), 401
+            return redirect(url_for("login"))
 
         listing = db.session.get(Listing, listing_id)
         if not listing:
-            return jsonify({"success": False, "error": "Listing not found."}), 404
+            abort(404)
 
-        data = request.get_json(silent=True) or request.form
-        razorpay_order_id = (data.get("razorpay_order_id") or "").strip()
-        razorpay_payment_id = (data.get("razorpay_payment_id") or "").strip()
-        razorpay_signature = (data.get("razorpay_signature") or "").strip()
+        if listing.seller_id != user.id and not is_admin():
+            abort(403)
 
-        if not razorpay_order_id or not razorpay_payment_id or not razorpay_signature:
-            return jsonify({"success": False, "error": "Missing signature verification tokens."}), 400
+        subscription = ListingSubscription.query.filter_by(
+            listing_id=listing.id,
+            seller_id=listing.seller_id,
+            status="pending",
+            payment_status="pending"
+        ).order_by(ListingSubscription.created_at.desc()).first()
 
-        success, msg, subscription = process_boost_checkout_callback(
-            razorpay_order_id=razorpay_order_id,
-            razorpay_payment_id=razorpay_payment_id,
-            razorpay_signature=razorpay_signature,
-            current_user_id=user.id
-        )
+        if not subscription:
+            flash("Pending Boost payment was not found.", "error")
+            return redirect(url_for("seller_boost_listing", listing_id=listing.id))
 
-        if not success:
-            return jsonify({"success": False, "error": msg}), 400
+        reference = (
+            request.form.get("upi_reference") or ""
+        ).strip().replace(" ", "")
 
-        flash("Priority Placement (â‚¹49) activated! Your smartphone is now pinned at #1 in search results.", "success")
-        return jsonify({
-            "success": True,
-            "message": msg,
-            "redirect_url": url_for("seller_dashboard")
-        })
+        if not (8 <= len(reference) <= 100) or not reference.isalnum():
+            flash("Enter a valid UPI reference (8-100 letters or digits).", "error")
+            return redirect(url_for("seller_boost_listing", listing_id=listing.id))
 
+        if Payment.query.filter_by(upi_reference=reference).first():
+            flash("This UPI reference has already been submitted.", "error")
+            return redirect(url_for("seller_boost_listing", listing_id=listing.id))
+
+        payment = Payment.query.filter_by(
+            subscription_id=subscription.id,
+            user_id=user.id,
+            provider="upi_manual",
+            purpose="priority_boost"
+        ).order_by(Payment.created_at.desc()).first()
+
+        if not payment or payment.status != "pending" or payment.upi_reference:
+            flash("A pending Boost payment is not available for UTR submission.", "error")
+            return redirect(url_for("seller_boost_listing", listing_id=listing.id))
+
+        payment.upi_reference = reference
+        payment.upi_submitted_at = utc_now()
+
+        db.session.add(AuditEvent(
+            user_id=user.id,
+            action="BOOST_UPI_REFERENCE_SUBMITTED",
+            target_type="Payment",
+            target_id=payment.id,
+            details=f"UPI reference submitted for Priority Boost on listing {listing.id}",
+            ip_address=request.remote_addr
+        ))
+
+        try:
+            db.session.commit()
+            flash("Boost UPI reference submitted. Waiting for admin verification.", "success")
+        except IntegrityError:
+            db.session.rollback()
+            flash("This UPI reference has already been submitted.", "error")
+
+        return redirect(url_for("seller_boost_listing", listing_id=listing.id))
     @app.route("/edit/<listing_id>", methods=["GET", "POST"])
     def edit_listing(listing_id):
         user = get_current_user()
@@ -1442,7 +1441,10 @@ def create_app(config_name=None):
 
         if price_text:
             try:
-                p_float = float(price_text.replace(",", "").replace("â‚¹", ""))
+                price_raw = price_text.strip()
+                for symbol in ("\u20b9", "\u00e2\u201a\u00b9", "\u00c3\u00a2\u00e2\u20ac\u0161\u00c2\u00b9"):
+                    price_raw = price_raw.replace(symbol, "")
+                p_float = float(price_raw.replace(",", "").strip())
                 if p_float < 500 or p_float > 500000:
                     raise ValueError
                 listing.price_paise = int(round(p_float * 100))
@@ -2092,11 +2094,11 @@ def create_app(config_name=None):
         total_listings = Listing.query.count()
         active_listings = Listing.query.filter_by(approval_status="approved", inventory_status="available").count()
         pending_approvals = Listing.query.filter_by(approval_status="pending").count()
-        
+
         total_orders = Order.query.count()
         delivered_orders = Order.query.filter_by(status="Delivered").count()
         cancelled_orders = Order.query.filter_by(status="Cancelled").count()
-        
+
         open_tickets = SupportTicket.query.filter(SupportTicket.status.in_(["Open", "In Progress"])).count()
         pending_reports = ReportDispute.query.filter_by(status="Pending").count()
 
@@ -2111,6 +2113,14 @@ def create_app(config_name=None):
         upi_payments = Payment.query.filter(
             Payment.provider == "upi_manual",
             Payment.purpose == "order",
+            Payment.upi_reference.isnot(None),
+            Payment.status == "pending"
+        ).order_by(Payment.upi_submitted_at.asc()).limit(50).all()
+
+        boost_upi_payments = Payment.query.filter(
+            Payment.provider == "upi_manual",
+            Payment.purpose == "priority_boost",
+            Payment.subscription_id.isnot(None),
             Payment.upi_reference.isnot(None),
             Payment.status == "pending"
         ).order_by(Payment.upi_submitted_at.asc()).limit(50).all()
@@ -2139,7 +2149,8 @@ def create_app(config_name=None):
             tickets=tickets_list,
             reports=reports_list,
             audit_logs=audit_logs,
-            upi_payments=upi_payments
+                       upi_payments=upi_payments,
+            boost_upi_payments=boost_upi_payments
         )
 
     @app.route("/admin/support/<ticket_id>/update", methods=["POST"])
@@ -2367,39 +2378,124 @@ def create_app(config_name=None):
         flash("UPI reference rejected. The order has not been cancelled.", "warning")
         return redirect(url_for("admin_dashboard"))
 
-    @app.route("/admin/payment/<payment_id>/refund", methods=["POST"])
-    def admin_refund_payment(payment_id):
+    @app.route("/admin/payment/<payment_id>/boost/verify", methods=["POST"])
+    def admin_verify_boost_upi_payment(payment_id):
         if not is_admin():
             abort(403)
 
-        data = request.get_json(silent=True) or request.form
-        reason = (data.get("reason") or "").strip() or "Customer refund approved by admin."
         payment = db.session.get(Payment, payment_id)
-        if not payment:
-            if request.is_json:
-                return jsonify({"success": False, "error": "Payment record not found."}), 404
-            flash("Payment record not found.", "error")
+        if (
+            not payment
+            or payment.provider != "upi_manual"
+            or payment.purpose != "priority_boost"
+            or not payment.subscription_id
+            or not payment.upi_reference
+            or payment.status != "pending"
+        ):
+            flash("Boost UPI payment is not available for verification.", "error")
             return redirect(url_for("admin_dashboard"))
 
-        amount_paise = payment.amount_paise
-        user = get_current_user()
-        success, msg = initiate_payment_refund(
-            payment_id=payment.id,
-            amount_paise=amount_paise,
-            reason=reason,
-            actor_id=user.id if user else "admin",
-            actor_role="admin"
-        )
+        subscription = db.session.get(ListingSubscription, payment.subscription_id)
+        if not subscription or subscription.payment_status == "paid":
+            flash("Boost subscription cannot be verified again.", "error")
+            return redirect(url_for("admin_dashboard"))
 
-        if success:
-            flash(msg, "success")
-        else:
-            flash(f"Refund failed: {msg}", "error")
+        listing = db.session.get(Listing, subscription.listing_id)
+        if not listing:
+            flash("Boost listing was not found.", "error")
+            return redirect(url_for("admin_dashboard"))
 
-        if request.is_json:
-            return jsonify({"success": success, "message": msg}), (200 if success else 400)
+        admin_user = get_current_user()
+        now = utc_now()
+
+        payment.status = "paid"
+        payment.paid_at = now
+        payment.reviewed_by = admin_user.id
+        payment.reviewed_at = now
+        payment.review_note = "Boost UPI payment independently verified by admin."
+
+        subscription.status = "active"
+        subscription.payment_method = "upi_manual"
+        subscription.payment_status = "paid"
+        subscription.expires_at = now + timedelta(days=30)
+
+        listing.is_featured = True
+        listing.featured_at = now
+
+        db.session.add(AuditEvent(
+            user_id=admin_user.id,
+            action="BOOST_UPI_PAYMENT_VERIFIED",
+            target_type="Payment",
+            target_id=payment.id,
+            details=f"Priority Boost payment verified for listing {listing.id}.",
+            ip_address=request.remote_addr
+        ))
+        db.session.add(Notification(
+            user_id=subscription.seller_id,
+            title="Priority Boost Activated",
+            message=f"Your ₹49 Priority Boost for listing {listing.id} has been verified and activated for 30 days."
+        ))
+
+        db.session.commit()
+        flash("Boost UPI payment verified. Priority Boost is now active for 30 days.", "success")
         return redirect(url_for("admin_dashboard"))
 
+    @app.route("/admin/payment/<payment_id>/boost/reject", methods=["POST"])
+    def admin_reject_boost_upi_payment(payment_id):
+        if not is_admin():
+            abort(403)
+
+        payment = db.session.get(Payment, payment_id)
+        if (
+            not payment
+            or payment.provider != "upi_manual"
+            or payment.purpose != "priority_boost"
+            or not payment.subscription_id
+            or not payment.upi_reference
+            or payment.status != "pending"
+        ):
+            flash("Boost UPI payment is not available for review.", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        subscription = db.session.get(ListingSubscription, payment.subscription_id)
+        if not subscription or subscription.payment_status == "paid":
+            flash("This Boost payment cannot be rejected.", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        admin_user = get_current_user()
+        reason = (request.form.get("reason") or "").strip()
+        if not reason or len(reason) > 500:
+            flash("Enter a rejection reason (maximum 500 characters).", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        now = utc_now()
+        payment.status = "failed"
+        payment.error_code = "BOOST_UPI_REFERENCE_REJECTED"
+        payment.error_description = reason
+        payment.reviewed_by = admin_user.id
+        payment.reviewed_at = now
+        payment.review_note = reason
+
+        subscription.status = "failed"
+        subscription.payment_status = "failed"
+
+        db.session.add(AuditEvent(
+            user_id=admin_user.id,
+            action="BOOST_UPI_PAYMENT_REJECTED",
+            target_type="Payment",
+            target_id=payment.id,
+            details=f"Priority Boost UPI reference rejected for listing {subscription.listing_id}: {reason}",
+            ip_address=request.remote_addr
+        ))
+        db.session.add(Notification(
+            user_id=subscription.seller_id,
+            title="Priority Boost Payment Not Verified",
+            message=f"Your ₹49 Priority Boost payment was not verified. Reason: {reason}"
+        ))
+
+        db.session.commit()
+        flash("Boost UPI reference rejected. Seller has been notified.", "warning")
+        return redirect(url_for("admin_dashboard"))
     # =========================================================================
     # SYSTEM HEALTH CHECK
     # =========================================================================
@@ -2477,14 +2573,4 @@ app = create_app()
 if __name__ == "__main__":
     backend_env = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     extra_files = [backend_env] if os.path.exists(backend_env) else []
-    app.run(debug=True, host="127.0.0.1", port=5000, extra_files=extra_files)
-
-
-
-
-
-
-
-
-
-
+    app.run(debug=True, host="127.0.0.1", port=int(os.environ.get("PORT", 5000)), extra_files=extra_files)

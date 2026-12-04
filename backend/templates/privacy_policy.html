@@ -1,0 +1,320 @@
+
+{% extends "base.html" %}
+
+{% block title %}Privacy Policy | iSellora{% endblock %}
+
+{% block content %}
+<style>
+    .privacy-page {
+        max-width: 1000px;
+        margin: 45px auto;
+        padding: 0 20px 60px;
+        color: #292344;
+    }
+
+    .privacy-header {
+        background: linear-gradient(135deg, #211344, #5125a5, #8155ff);
+        color: white;
+        padding: 45px 30px;
+        border-radius: 22px;
+        margin-bottom: 28px;
+        box-shadow: 0 12px 35px rgba(81, 37, 165, .18);
+    }
+
+    .privacy-header h1 {
+        font-size: clamp(28px, 5vw, 40px);
+        margin: 0 0 12px;
+        font-weight: 800;
+    }
+
+    .privacy-header p {
+        margin: 0;
+        color: #e9ddff;
+        line-height: 1.7;
+    }
+
+    .privacy-card {
+        background: #fff;
+        border: 1px solid #e9e2fa;
+        border-radius: 18px;
+        padding: 26px;
+        margin-bottom: 18px;
+        box-shadow: 0 5px 20px rgba(42, 24, 90, .045);
+    }
+
+    .privacy-card h2 {
+        color: #5524a5;
+        font-size: 21px;
+        margin: 0 0 13px;
+    }
+
+    .privacy-card p,
+    .privacy-card li {
+        color: #554f68;
+        line-height: 1.8;
+        font-size: 15px;
+    }
+
+    .privacy-card ul {
+        padding-left: 22px;
+        margin-bottom: 0;
+    }
+
+    .privacy-card li {
+        margin-bottom: 7px;
+    }
+
+    .privacy-card a {
+        color: #7138d4;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .privacy-card a:hover {
+        text-decoration: underline;
+    }
+
+    .privacy-date {
+        display: inline-block;
+        background: rgba(255,255,255,.15);
+        border: 1px solid rgba(255,255,255,.25);
+        padding: 7px 13px;
+        border-radius: 30px;
+        font-size: 13px;
+        margin-top: 18px;
+    }
+
+    @media(max-width:600px) {
+        .privacy-page {
+            margin-top: 25px;
+            padding-left: 14px;
+            padding-right: 14px;
+        }
+
+        .privacy-header {
+            padding: 30px 22px;
+        }
+
+        .privacy-card {
+            padding: 21px;
+        }
+    }
+</style>
+
+<div class="privacy-page">
+
+    <section class="privacy-header">
+        <h1>Privacy Policy</h1>
+        <p>
+            Your privacy matters to iSellora. This policy explains
+            how we collect, use, store and share information when
+            you use our smartphone marketplace.
+        </p>
+        <span class="privacy-date">Effective Date: 10 November 2026</span>
+    </section>
+
+    <section class="privacy-card">
+        <h2>1. About This Policy</h2>
+        <p>
+            iSellora is an online marketplace that helps users buy
+            and sell pre-owned smartphones. This Privacy Policy
+            explains how information is handled when you visit
+            our website, create an account, list a phone, place
+            an order or contact our support team.
+        </p>
+        <p>
+            By using iSellora, you acknowledge that your information
+            may be handled as described in this policy.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>2. Information We Collect</h2>
+        <p>Depending on how you use our platform, we may collect:</p>
+        <ul>
+            <li><strong>Account information:</strong> Name, email address, phone number and password credentials.</li>
+            <li><strong>Profile information:</strong> Profile photo, city, state and biography, where provided.</li>
+            <li><strong>Listing information:</strong> Phone brand, model, specifications, condition, price, accessories, photos and seller contact details.</li>
+            <li><strong>Order information:</strong> Buyer and seller contact details, delivery address, PIN code, order details and payment method.</li>
+            <li><strong>Payment information:</strong> Payment references, transaction identifiers, payment status and related verification information.</li>
+            <li><strong>Support information:</strong> Support requests, dispute reports, reviews and communications submitted through the platform.</li>
+            <li><strong>Technical information:</strong> IP address, security logs, session information and account activity needed to operate and protect the platform.</li>
+        </ul>
+    </section>
+
+    <section class="privacy-card">
+        <h2>3. How We Use Your Information</h2>
+        <p>We use collected information for purposes including:</p>
+        <ul>
+            <li>Creating and managing user accounts.</li>
+            <li>Publishing and managing smartphone listings.</li>
+            <li>Processing orders and coordinating buyers and sellers.</li>
+            <li>Communicating order updates and notifications.</li>
+            <li>Processing or verifying payment information and references.</li>
+            <li>Providing customer support and handling disputes.</li>
+            <li>Preventing fraud, misuse, unauthorised access and suspicious activity.</li>
+            <li>Maintaining platform security and improving our services.</li>
+            <li>Meeting applicable legal requirements.</li>
+        </ul>
+    </section>
+
+    <section class="privacy-card">
+        <h2>4. Sharing of Information</h2>
+        <p>
+            We do not sell personal information as a business practice.
+            We may share relevant information in the following situations:
+        </p>
+        <ul>
+            <li><strong>Buyers and sellers:</strong> Relevant contact, order and delivery details may be shared to complete a transaction.</li>
+            <li><strong>Service providers:</strong> Information may be processed by hosting, storage, email, payment or other service providers when those services are configured and used.</li>
+            <li><strong>Delivery services:</strong> Necessary delivery information may be shared when courier delivery is arranged.</li>
+            <li><strong>Legal authorities:</strong> Information may be disclosed when required by applicable law or a valid legal request.</li>
+            <li><strong>Security:</strong> Relevant information may be used to investigate fraud, abuse or platform security incidents.</li>
+        </ul>
+    </section>
+
+    <section class="privacy-card">
+        <h2>5. Payments and Financial Information</h2>
+        <p>
+            iSellora currently supports Cash on Delivery (COD) and
+            manually verified UPI payments only. For UPI payments,
+            users may submit a UTR or transaction reference for
+            payment verification. Submitting a reference does not
+            automatically confirm that payment has been received.
+        </p>
+        <p>
+            Never share your UPI PIN, card PIN, banking password
+            or OTP with anyone claiming to represent iSellora.
+            iSellora does not need these credentials to verify
+            a transaction reference.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>6. Cookies and Sessions</h2>
+        <p>
+            Our website uses session technologies and cookies to
+            support login sessions, account security and essential
+            website functionality.
+        </p>
+        <p>
+            Session settings may include protections such as
+            HttpOnly and SameSite attributes. Secure cookie
+            settings are enabled in the production environment.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>7. Data Storage and Security</h2>
+        <p>
+            We use reasonable technical and organisational measures
+            intended to protect information against unauthorised
+            access, misuse, alteration or loss.
+        </p>
+        <p>
+            Information may be stored using our configured database,
+            hosting and file-storage services. Uploaded listing and
+            profile images may be handled through configured storage
+            providers.
+        </p>
+        <p>
+            No website or electronic storage system can be guaranteed
+            to be completely secure. Users should also protect their
+            account passwords and avoid sharing login credentials.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>8. Data Retention</h2>
+        <p>
+            We retain information for as long as reasonably necessary
+            to operate the platform, maintain accounts, complete
+            transactions, resolve disputes, protect against fraud
+            and meet applicable legal obligations.
+        </p>
+        <p>
+            Some transaction, payment or security records may need
+            to be retained even after an account is closed.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>9. Your Choices and Rights</h2>
+        <p>
+            Subject to applicable law, you may contact us to request:
+        </p>
+        <ul>
+            <li>Information about personal data associated with your account.</li>
+            <li>Correction of inaccurate account information.</li>
+            <li>Deletion of eligible personal information.</li>
+            <li>Assistance with account or privacy-related concerns.</li>
+        </ul>
+        <p>
+            Some information may be retained where necessary for
+            legal, security, transaction or dispute-related reasons.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>10. Children's Privacy</h2>
+        <p>
+            iSellora is not intended for children who are not legally
+            permitted to enter into transactions under applicable law.
+            We do not knowingly seek to collect personal information
+            from children in violation of applicable requirements.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>11. Third-Party Services and Links</h2>
+        <p>
+            Our platform may use or link to third-party services,
+            including payment, hosting, storage, communication and
+            delivery services. These providers may have their own
+            privacy policies and terms.
+        </p>
+        <p>
+            iSellora is not responsible for the privacy practices
+            of independent third-party websites or services.
+            Please review their policies before using them.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>12. Changes to This Policy</h2>
+        <p>
+            We may update this Privacy Policy when our platform,
+            services or legal requirements change. Updated versions
+            will be published on this page with a revised effective
+            date.
+        </p>
+        <p>
+            We encourage users to review this page periodically.
+        </p>
+    </section>
+
+    <section class="privacy-card">
+        <h2>13. Contact Us</h2>
+        <p>
+            For privacy questions, data requests or concerns,
+            contact our support team:
+        </p>
+        <ul>
+            <li>
+                <strong>Email:</strong>
+                <a href="mailto:isellorasupport@gmail.com">
+                    isellorasupport@gmail.com
+                </a>
+            </li>
+            <li>
+                <strong>WhatsApp:</strong>
+                <a href="https://wa.me/919019383879"
+                   target="_blank" rel="noopener noreferrer">
+                    +91 90193 83879
+                </a>
+            </li>
+        </ul>
+    </section>
+
+</div>
+{% endblock %}

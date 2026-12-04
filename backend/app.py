@@ -120,6 +120,7 @@ def create_app(config_name=None):
     config_class = config_by_name.get(config_name, config_by_name["development"])
     app.config.from_object(config_class)
 
+
     # Cloudinary persistent image storage
     cloud_name = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
     cloud_api_key = os.environ.get("CLOUDINARY_API_KEY", "").strip()

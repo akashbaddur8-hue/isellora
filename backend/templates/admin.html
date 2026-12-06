@@ -493,6 +493,8 @@
                             <th>Phone</th>
                             <th>Role</th>
                             <th>Status</th>
+                            <th>Seller Verification</th>
+                            <th>Action</th>
                             <th>Registered</th>
                         </tr>
                     </thead>
@@ -504,6 +506,36 @@
                                 <td>{{ user.phone }}</td>
                                 <td><span style="font-weight: 700;">{{ user.role|upper }}</span></td>
                                 <td><span class="badge-pill badge-{{ 'approved' if user.is_active else 'rejected' }}">{{ 'Active' if user.is_active else 'Deactivated' }}</span></td>
+                                <td>
+                                    {% if user.role == 'user' and user.is_verified %}
+                                        <span class="badge-pill badge-approved">Verified ?</span>
+                                    {% elif user.role == 'user' %}
+                                        <span class="badge-pill badge-rejected">Not Verified</span>
+                                    {% else %}
+                                        <span>?</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if user.role == 'user' %}
+                                        {% if user.is_verified %}
+                                            <form method="POST" action="{{ url_for('admin_update_seller_verification', user_id=user.id) }}" onsubmit="return confirm('Remove Verified Seller status from this account?');">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="action" value="unverify">
+                                                <button type="submit" class="btn-action-sm btn-reject">Remove Verification</button>
+                                            </form>
+                                        {% elif user.listings.first() %}
+                                            <form method="POST" action="{{ url_for('admin_update_seller_verification', user_id=user.id) }}" onsubmit="return confirm('Have you completed the seller identity and contact checks?');">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="action" value="verify">
+                                                <button type="submit" class="btn-action-sm btn-approve">Verify Seller</button>
+                                            </form>
+                                        {% else %}
+                                            <span style="color: var(--text-muted);">Add a listing first</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span>?</span>
+                                    {% endif %}
+                                </td>
                                 <td>{{ user.created_at.strftime('%d %b %Y') if user.created_at else '' }}</td>
                             </tr>
                         {% endfor %}

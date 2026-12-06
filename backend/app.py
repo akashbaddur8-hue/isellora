@@ -2154,6 +2154,55 @@ def create_app(config_name=None):
             boost_upi_payments=boost_upi_payments
         )
 
+    @app.route("/admin/user/<user_id>/verification", methods=["POST"])
+    def admin_update_seller_verification(user_id):
+        if not is_admin():
+            abort(403)
+
+        seller = db.session.get(User, user_id)
+        if seller is None:
+            abort(404)
+
+        if seller.role != "user":
+            flash("Only regular seller accounts can be verified.", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        action = request.form.get("action", "").strip().lower()
+        if action not in {"verify", "unverify"}:
+            flash("Invalid seller verification action.", "error")
+            return redirect(url_for("admin_dashboard"))
+
+        if action == "verify":
+            has_listings = Listing.query.filter_by(seller_id=seller.id).first() is not None
+            if not has_listings:
+                flash("This account must have a listing before seller verification.", "error")
+                return redirect(url_for("admin_dashboard"))
+
+        new_status = action == "verify"
+        if seller.is_verified == new_status:
+            flash("Seller verification status is already up to date.", "info")
+            return redirect(url_for("admin_dashboard"))
+
+        admin_user = get_current_user()
+        seller.is_verified = new_status
+
+        db.session.add(AuditEvent(
+            user_id=admin_user.id,
+            action="SELLER_VERIFIED" if new_status else "SELLER_UNVERIFIED",
+            target_type="User",
+            target_id=seller.id,
+            details=f"Seller verification {'granted to' if new_status else 'removed from'} {seller.email}.",
+            ip_address=request.remote_addr,
+            created_at=utc_now()
+        ))
+
+        db.session.commit()
+        flash(
+            f"Seller {seller.name} {'verified' if new_status else 'verification removed'} successfully.",
+            "success"
+        )
+        return redirect(url_for("admin_dashboard"))
+
     @app.route("/admin/support/<ticket_id>/update", methods=["POST"])
     def admin_update_support_ticket(ticket_id):
         if not is_admin():

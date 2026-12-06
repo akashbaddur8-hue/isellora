@@ -71,6 +71,28 @@
         margin: 0;
     }
 
+    .seller-blue-tick {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        margin-left: 5px;
+        border-radius: 50%;
+        background: #1877f2;
+        vertical-align: middle;
+    }
+
+    .seller-blue-tick svg {
+        width: 12px;
+        height: 12px;
+        stroke: #ffffff;
+        stroke-width: 3;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
     .seller-handle {
         font-size: 14px;
         font-weight: 700;
@@ -491,7 +513,14 @@
 
         <div class="seller-meta-col">
             <div class="seller-title-row">
-                <h1 class="seller-name">{{ seller.name }}</h1>
+                <h1 class="seller-name">
+    {{ seller.name }}
+    {% if seller.is_verified %}
+        <span class="seller-blue-tick" title="Verified Seller" aria-label="Verified Seller">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>
+        </span>
+    {% endif %}
+</h1>
                 {% if seller.username %}
                     <span class="seller-handle">@{{ seller.username }}</span>
                 {% endif %}

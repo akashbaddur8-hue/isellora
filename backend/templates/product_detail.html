@@ -23,17 +23,25 @@
         border: 1px solid var(--border);
         border-radius: var(--radius-lg);
         height: 420px;
-        display: grid;
-        place-items: center;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         overflow: hidden;
         padding: 24px;
         box-shadow: var(--shadow-sm);
     }
 
     .main-image-viewport img {
+        width: auto;
+        height: auto;
         max-width: 100%;
         max-height: 100%;
+        min-width: 0;
+        min-height: 0;
         object-fit: contain;
+        display: block;
+        flex: 0 1 auto;
     }
 
 /* Product Image Zoom */

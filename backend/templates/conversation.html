@@ -1,0 +1,234 @@
+﻿{% extends "base.html" %}
+
+{% block title %}Chat with {{ other_user.name }} | iSellora{% endblock %}
+
+{% block extra_css %}
+<style>
+.chat-container {
+    max-width: 850px;
+    margin: 30px auto;
+    padding: 15px;
+}
+.chat-panel {
+    background: rgba(255,255,255,.94);
+    border: 1px solid #e5e7eb;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 8px 30px rgba(31,41,55,.08);
+}
+.chat-header {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 18px;
+    background: linear-gradient(120deg,#312e81,#6d28d9);
+    color: white;
+}
+.chat-back {
+    color: white;
+    font-size: 22px;
+    text-decoration: none;
+}
+.chat-avatar {
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,.2);
+    font-weight: 800;
+    font-size: 18px;
+}
+.chat-user-info {
+    flex: 1;
+    min-width: 0;
+}
+.chat-user-info h2 {
+    font-size: 16px;
+    margin: 0;
+}
+.chat-user-info p {
+    font-size: 12px;
+    opacity: .8;
+    margin: 3px 0 0;
+}
+.chat-listing {
+    padding: 12px 18px;
+    background: #f5f3ff;
+    border-bottom: 1px solid #e5e7eb;
+    color: #4338ca;
+    font-size: 13px;
+}
+.chat-messages {
+    padding: 22px 16px;
+    min-height: 350px;
+    max-height: 520px;
+    overflow-y: auto;
+    background: #f8fafc;
+}
+.chat-message-row {
+    display: flex;
+    margin-bottom: 15px;
+}
+.chat-message-row.mine {
+    justify-content: flex-end;
+}
+.chat-bubble {
+    max-width: 78%;
+    padding: 11px 14px;
+    border-radius: 15px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    color: #1f2937;
+    overflow-wrap: anywhere;
+    box-shadow: 0 2px 5px rgba(0,0,0,.03);
+}
+.chat-message-row.mine .chat-bubble {
+    background: #ede9fe;
+    border-color: #ddd6fe;
+    border-bottom-right-radius: 4px;
+}
+.chat-message-row:not(.mine) .chat-bubble {
+    border-bottom-left-radius: 4px;
+}
+.chat-message-body {
+    white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 1.55;
+}
+.chat-message-time {
+    display: block;
+    text-align: right;
+    color: #64748b;
+    font-size: 10px;
+    margin-top: 5px;
+}
+.chat-empty {
+    text-align: center;
+    color: #64748b;
+    padding: 65px 15px;
+}
+.chat-compose {
+    padding: 15px;
+    background: white;
+    border-top: 1px solid #e5e7eb;
+}
+.chat-compose form {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+}
+.chat-compose textarea {
+    flex: 1;
+    min-width: 0;
+    resize: vertical;
+    min-height: 46px;
+    max-height: 120px;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    outline: none;
+    color: #1f2937;
+}
+.chat-compose textarea:focus {
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 3px rgba(124,58,237,.1);
+}
+.chat-send {
+    border: none;
+    border-radius: 12px;
+    padding: 13px 20px;
+    background: #6d28d9;
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+.chat-send:hover {
+    background: #5b21b6;
+}
+.chat-compose small {
+    display: block;
+    color: #94a3b8;
+    font-size: 11px;
+    margin-top: 7px;
+}
+@media(max-width:600px) {
+    .chat-container { margin: 12px auto; padding: 8px; }
+    .chat-messages { min-height: 300px; padding: 16px 10px; }
+    .chat-bubble { max-width: 88%; }
+    .chat-send { padding: 13px 15px; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="chat-container">
+    <div class="chat-panel">
+
+        <div class="chat-header">
+            <a class="chat-back"
+               href="{{ url_for('messages_inbox') }}"
+               aria-label="Back to messages">‹</a>
+
+            <div class="chat-avatar">
+                {{ (other_user.name or 'U')[0]|upper }}
+            </div>
+
+            <div class="chat-user-info">
+                <h2>{{ other_user.name }}</h2>
+                <p>iSellora Messages</p>
+            </div>
+        </div>
+
+        {% if conversation.listing %}
+        <div class="chat-listing">
+            <strong>Listing:</strong>
+            {{ conversation.listing.brand }}
+            {{ conversation.listing.model }}
+            {% if conversation.listing.storage %}
+                · {{ conversation.listing.storage }}
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="chat-messages">
+            {% if conversation.messages %}
+                {% for message in conversation.messages %}
+                    <div class="chat-message-row {% if message.sender_id == current_user.id %}mine{% endif %}">
+                        <div class="chat-bubble">
+                            <div class="chat-message-body">{{ message.body }}</div>
+                            <span class="chat-message-time">
+                                {{ message.created_at.strftime('%d %b %Y, %I:%M %p') if message.created_at else '' }}
+                            </span>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="chat-empty">
+                    <div style="font-size:38px;">💬</div>
+                    <p>No messages yet. Start the conversation!</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="chat-compose">
+            <form method="POST"
+                  action="{{ url_for('messages_send', conversation_id=conversation.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <textarea name="body"
+                          maxlength="2000"
+                          rows="2"
+                          placeholder="Type your message..."
+                          aria-label="Your message"
+                          required></textarea>
+
+                <button class="chat-send" type="submit">Send ➤</button>
+            </form>
+            <small>Maximum 2,000 characters. Keep your communication safe.</small>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

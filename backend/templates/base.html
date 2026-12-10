@@ -623,6 +623,12 @@
                 <a href="{{ url_for('sell') }}" class="btn-sell">+ Sell Phone</a>
 
                 {% if session.get('user_id') %}
+                    <a href="{{ url_for('messages_inbox') }}" class="nav-link" style="position: relative;">
+                        Messages
+                        {% if unread_message_count > 0 %}
+                            <span class="notif-badge">{{ unread_message_count }}</span>
+                        {% endif %}
+                    </a>
                     <!-- NOTIFICATIONS -->
                     <div class="dropdown" id="notifDropdown">
                         <button class="notif-btn" type="button" aria-label="Notifications">

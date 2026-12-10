@@ -621,3 +621,73 @@ def get_legitimate_tracking_url(courier_name, tracking_number):
     }
 
     return tracking_urls.get(courier)
+
+
+class Conversation(db.Model):
+    __tablename__ = "conversations"
+    __table_args__ = (
+        db.UniqueConstraint(
+            "listing_id", "buyer_id", "seller_id",
+            name="uq_conversation_listing_buyer_seller"
+        ),
+    )
+
+    id = db.Column(db.String(36), primary_key=True, default=generate_uuid)
+    listing_id = db.Column(
+        db.String(36),
+        db.ForeignKey("listings.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    buyer_id = db.Column(
+        db.String(36),
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    seller_id = db.Column(
+        db.String(36),
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        default=utc_now,
+        onupdate=utc_now,
+        nullable=False
+    )
+
+    buyer = db.relationship("User", foreign_keys=[buyer_id])
+    seller = db.relationship("User", foreign_keys=[seller_id])
+    listing = db.relationship("Listing", foreign_keys=[listing_id])
+    messages = db.relationship(
+        "ChatMessage",
+        backref="conversation",
+        cascade="all, delete-orphan",
+        order_by="ChatMessage.created_at"
+    )
+
+
+class ChatMessage(db.Model):
+    __tablename__ = "chat_messages"
+
+    id = db.Column(db.String(36), primary_key=True, default=generate_uuid)
+    conversation_id = db.Column(
+        db.String(36),
+        db.ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    sender_id = db.Column(
+        db.String(36),
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    body = db.Column(db.Text, nullable=False)
+    is_read = db.Column(db.Boolean, default=False, nullable=False, index=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=utc_now, nullable=False)
+
+    sender = db.relationship("User", foreign_keys=[sender_id])

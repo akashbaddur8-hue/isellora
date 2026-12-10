@@ -33,7 +33,7 @@ from backend.models import (
     User, Listing, ListingImage, Order, OrderStatusHistory,
     Notification, SupportTicket, ReportDispute, AuditEvent,
     Review, Wishlist, ListingSubscription, Payment, WebhookEvent,
-    PasswordResetToken, utc_now, get_legitimate_tracking_url
+    PasswordResetToken, Conversation, ChatMessage, utc_now, get_legitimate_tracking_url
 )
 from backend.config import config_by_name, ProductionConfig
 from backend.services.auth_service import (
@@ -225,6 +225,7 @@ def create_app(config_name=None):
         user_id = session.get("user_id")
         notifications = []
         unread_count = 0
+        unread_message_count = 0
         current_user = None
 
         if user_id:
@@ -233,6 +234,11 @@ def create_app(config_name=None):
                 notices_query = Notification.query.filter_by(user_id=user_id).order_by(Notification.created_at.desc())
                 notifications = notices_query.limit(10).all()
                 unread_count = Notification.query.filter_by(user_id=user_id, is_read=False).count()
+                unread_message_count = ChatMessage.query.join(Conversation).filter(
+                    ChatMessage.is_read.is_(False),
+                    ChatMessage.sender_id != user_id,
+                    (Conversation.buyer_id == user_id) | (Conversation.seller_id == user_id)
+                ).count()
             elif current_user and not current_user.is_active:
                 session.clear()
                 current_user = None
@@ -241,6 +247,7 @@ def create_app(config_name=None):
             "current_user": current_user,
             "notifications": notifications,
             "unread_notification_count": unread_count,
+            "unread_message_count": unread_message_count,
             "now": utc_now(),
         }
 
@@ -2547,6 +2554,168 @@ def create_app(config_name=None):
         flash("Boost UPI reference rejected. Seller has been notified.", "warning")
         return redirect(url_for("admin_dashboard"))
     # =========================================================================
+    # =========================================================================
+    # BUYER ↔ SELLER MESSAGING
+    # =========================================================================
+
+    @app.route("/messages")
+    def messages_inbox():
+        user = get_current_user()
+        if not user:
+            return redirect(url_for(
+                "login",
+                next=url_for("messages_inbox")
+            ))
+
+        conversations = Conversation.query.filter(
+            (Conversation.buyer_id == user.id) |
+            (Conversation.seller_id == user.id)
+        ).order_by(Conversation.updated_at.desc()).all()
+
+        return render_template(
+            "messages.html",
+            conversations=conversations,
+            current_user=user
+        )
+
+    @app.route("/messages/start/<listing_id>", methods=["POST"])
+    def messages_start(listing_id):
+        user = get_current_user()
+        if not user:
+            return redirect(url_for(
+                "login",
+                next=url_for("listing_detail", listing_id=listing_id)
+            ))
+
+        listing = db.session.get(Listing, listing_id)
+
+        if not listing:
+            abort(404)
+
+        if listing.seller_id == user.id:
+            abort(403)
+
+        if (
+            listing.approval_status != "approved"
+            or listing.inventory_status != "available"
+            or not listing.seller_id
+        ):
+            abort(400)
+
+        body = (request.form.get("body") or "").strip()
+
+        if not body or len(body) > 2000:
+            abort(400)
+
+        conversation = Conversation.query.filter_by(
+            listing_id=listing.id,
+            buyer_id=user.id,
+            seller_id=listing.seller_id
+        ).first()
+
+        if not conversation:
+            conversation = Conversation(
+                listing_id=listing.id,
+                buyer_id=user.id,
+                seller_id=listing.seller_id
+            )
+            db.session.add(conversation)
+            db.session.flush()
+
+        message = ChatMessage(
+            conversation_id=conversation.id,
+            sender_id=user.id,
+            body=body
+        )
+
+        conversation.updated_at = utc_now()
+        db.session.add(message)
+        db.session.commit()
+
+        return redirect(url_for(
+            "messages_view",
+            conversation_id=conversation.id
+        ))
+
+    @app.route("/messages/<conversation_id>")
+    def messages_view(conversation_id):
+        user = get_current_user()
+        if not user:
+            return redirect(url_for(
+                "login",
+                next=url_for("messages_inbox")
+            ))
+
+        conversation = db.session.get(Conversation, conversation_id)
+
+        if not conversation:
+            abort(404)
+
+        if user.id not in (conversation.buyer_id, conversation.seller_id):
+            abort(404)
+
+        other_user = (
+            conversation.seller
+            if user.id == conversation.buyer_id
+            else conversation.buyer
+        )
+
+        unread_messages = ChatMessage.query.filter(
+            ChatMessage.conversation_id == conversation.id,
+            ChatMessage.sender_id != user.id,
+            ChatMessage.is_read.is_(False)
+        ).all()
+
+        if unread_messages:
+            for message in unread_messages:
+                message.is_read = True
+            db.session.commit()
+
+        return render_template(
+            "conversation.html",
+            conversation=conversation,
+            other_user=other_user,
+            current_user=user
+        )
+
+    @app.route("/messages/<conversation_id>/send", methods=["POST"])
+    def messages_send(conversation_id):
+        user = get_current_user()
+        if not user:
+            return redirect(url_for(
+                "login",
+                next=url_for("messages_inbox")
+            ))
+
+        conversation = db.session.get(Conversation, conversation_id)
+
+        if not conversation:
+            abort(404)
+
+        if user.id not in (conversation.buyer_id, conversation.seller_id):
+            abort(404)
+
+        body = (request.form.get("body") or "").strip()
+
+        if not body or len(body) > 2000:
+            abort(400)
+
+        message = ChatMessage(
+            conversation_id=conversation.id,
+            sender_id=user.id,
+            body=body
+        )
+
+        conversation.updated_at = utc_now()
+        db.session.add(message)
+        db.session.commit()
+
+        return redirect(url_for(
+            "messages_view",
+            conversation_id=conversation.id
+        ))
+
+
     # SYSTEM HEALTH CHECK
     # =========================================================================
     @app.route("/health")

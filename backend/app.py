@@ -167,31 +167,59 @@ def create_app(config_name=None):
     with app.app_context():
         try:
             from sqlalchemy import inspect, text
-            inspector = inspect(db.engine)
-            existing_tables = inspector.get_table_names()
+
             is_postgresql = db.engine.dialect.name == "postgresql"
             boolean_default = "FALSE" if is_postgresql else "0"
             datetime_type = "TIMESTAMP WITH TIME ZONE" if is_postgresql else "DATETIME"
 
-            with db.engine.connect() as conn:
+            # Serialize schema initialization across Gunicorn workers.
+            # The transaction-scoped lock is held until all schema work completes.
+            with db.engine.begin() as conn:
+                if is_postgresql:
+                    conn.execute(
+                        text("SELECT pg_advisory_xact_lock(7418529630)")
+                    )
+
+                inspector = inspect(conn)
+                existing_tables = inspector.get_table_names()
+
                 if "listings" in existing_tables:
-                    listing_cols = [c["name"] for c in inspector.get_columns("listings")]
+                    listing_cols = [
+                        c["name"] for c in inspector.get_columns("listings")
+                    ]
                     if "is_featured" not in listing_cols:
-                        conn.execute(text(f"ALTER TABLE listings ADD COLUMN is_featured BOOLEAN DEFAULT {boolean_default}"))
+                        conn.execute(text(
+                            f"ALTER TABLE listings ADD COLUMN is_featured BOOLEAN DEFAULT {boolean_default}"
+                        ))
                     if "featured_at" not in listing_cols:
-                        conn.execute(text(f"ALTER TABLE listings ADD COLUMN featured_at {datetime_type}"))
+                        conn.execute(text(
+                            f"ALTER TABLE listings ADD COLUMN featured_at {datetime_type}"
+                        ))
+
                 if "payments" in existing_tables:
-                    payment_cols = [c["name"] for c in inspector.get_columns("payments")]
+                    payment_cols = [
+                        c["name"] for c in inspector.get_columns("payments")
+                    ]
                     if "upi_reference" not in payment_cols:
-                        conn.execute(text("ALTER TABLE payments ADD COLUMN upi_reference VARCHAR(100)"))
+                        conn.execute(text(
+                            "ALTER TABLE payments ADD COLUMN upi_reference VARCHAR(100)"
+                        ))
                     if "upi_submitted_at" not in payment_cols:
-                        conn.execute(text("ALTER TABLE payments ADD COLUMN upi_submitted_at TIMESTAMP WITH TIME ZONE"))
+                        conn.execute(text(
+                            "ALTER TABLE payments ADD COLUMN upi_submitted_at TIMESTAMP WITH TIME ZONE"
+                        ))
                     if "reviewed_by" not in payment_cols:
-                        conn.execute(text("ALTER TABLE payments ADD COLUMN reviewed_by VARCHAR(36)"))
+                        conn.execute(text(
+                            "ALTER TABLE payments ADD COLUMN reviewed_by VARCHAR(36)"
+                        ))
                     if "reviewed_at" not in payment_cols:
-                        conn.execute(text("ALTER TABLE payments ADD COLUMN reviewed_at TIMESTAMP WITH TIME ZONE"))
+                        conn.execute(text(
+                            "ALTER TABLE payments ADD COLUMN reviewed_at TIMESTAMP WITH TIME ZONE"
+                        ))
                     if "review_note" not in payment_cols:
-                        conn.execute(text("ALTER TABLE payments ADD COLUMN review_note VARCHAR(500)"))
+                        conn.execute(text(
+                            "ALTER TABLE payments ADD COLUMN review_note VARCHAR(500)"
+                        ))
 
                     conn.execute(text(
                         "CREATE UNIQUE INDEX IF NOT EXISTS ix_payments_upi_reference "
@@ -199,24 +227,39 @@ def create_app(config_name=None):
                     ))
 
                 if "users" in existing_tables:
-                    user_cols = [c["name"] for c in inspector.get_columns("users")]
+                    user_cols = [
+                        c["name"] for c in inspector.get_columns("users")
+                    ]
                     if "username" not in user_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN username VARCHAR(50)"))
+                        conn.execute(text(
+                            "ALTER TABLE users ADD COLUMN username VARCHAR(50)"
+                        ))
                     if "avatar_path" not in user_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN avatar_path VARCHAR(255)"))
+                        conn.execute(text(
+                            "ALTER TABLE users ADD COLUMN avatar_path VARCHAR(255)"
+                        ))
                     if "city" not in user_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN city VARCHAR(100)"))
+                        conn.execute(text(
+                            "ALTER TABLE users ADD COLUMN city VARCHAR(100)"
+                        ))
                     if "state" not in user_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN state VARCHAR(100)"))
+                        conn.execute(text(
+                            "ALTER TABLE users ADD COLUMN state VARCHAR(100)"
+                        ))
                     if "bio" not in user_cols:
-                        conn.execute(text("ALTER TABLE users ADD COLUMN bio TEXT"))
+                        conn.execute(text(
+                            "ALTER TABLE users ADD COLUMN bio TEXT"
+                        ))
                     if "is_verified" not in user_cols:
-                        conn.execute(text(f"ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT {boolean_default}"))
-                conn.commit()
-            db.create_all()
+                        conn.execute(text(
+                            f"ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT {boolean_default}"
+                        ))
+
+                # Use the same locked connection for table creation.
+                db.metadata.create_all(bind=conn)
+
         except Exception as e:
             app.logger.warning(f"Database schema auto-check: {e}")
-
     # =========================================================================
     # CONTEXT PROCESSORS & SECURITY HEADERS
     # =========================================================================
